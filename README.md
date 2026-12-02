@@ -1,13 +1,15 @@
 # Employee RBAC for Odoo 19
 
-Employee RBAC is a planned Odoo 19 addon for managing where employees can work, which records they can access, and which business operations they can perform. It brings role-based access control (RBAC), transaction approvals, and access reviews into a single administration workspace.
+Employee RBAC is an Odoo 19 development project for managing where employees can work, which records they can access, and which business operations they can perform. The Phase 3 source implements a core policy workspace and a controlled cash sale and refund pilot.
 
-> **Project status · Architecture ready for review**  
-> The design targets Odoo 19.0 Community with a core access-management addon and an optional Point of Sale integration. Implementation and runtime validation are planned for the next phase.
+> **Project status · Phase 3 review candidate**  
+> The source targets Odoo 19.0 Community. Treat the managed register workflow as a pilot. See the validation section for the test coverage and current evidence.
 
 ## Contents
 
 - [Capabilities](#capabilities)
+- [Odoo implementation](#odoo-implementation)
+- [Pilot configuration and operation](#pilot-configuration-and-operation)
 - [Example workflows](#example-workflows)
 - [Administration and employee experience](#administration-and-employee-experience)
 - [How authorization is intended to work](#how-authorization-is-intended-to-work)
@@ -25,6 +27,31 @@ Employee RBAC is a planned Odoo 19 addon for managing where employees can work, 
 | **Transaction approvals** | Route decisions by scope, value, and operation. Support independent approvers, controlled delegation, expiry, escalation, and revalidation of the transaction before execution. |
 | **Access governance and audit** | Preview effective access, detect incompatible duties, review expiring grants, revoke scoped access, and record policy changes and sensitive decisions with actor attribution. |
 | **Application coverage** | Track which operations and entry points were verified for each Odoo build and edition. Give administrators a way to identify changed or incomplete coverage before enabling a control. |
+
+## Odoo implementation
+
+| Feature | How it works in this revision |
+| --- | --- |
+| Addon layout | `employee_rbac` depends on `hr` and `web`. It supplies native list/form views, ACLs, company record rules and policy models. `employee_rbac_pos` depends on the core and `point_of_sale`. It registers `pos_sale`, `pos_refund`, and `pos_approve` in the permission selection. |
+| Principal and operating scope | An enrolled `res.users` must resolve to one active linked `hr.employee` in the selected company. `employee.rbac.scope` identifies a register area. The workspace checks native read/write access, register membership, active company and the current enrollment before evaluating business permissions. |
+| Roles, profiles and inheritance | Published `employee.rbac.role` records reference previously published roles. Published `employee.rbac.profile` records pin role revisions. The resolver collects roles reachable from currently valid assignments for the exact scope, includes inherited permissions, then requires an allow with no matching deny. Empty permission scope inherits the assignment scope. |
+| Policy change and revocation | Policy Author creates revisions and a separate Policy Publisher publishes them. Assignment Administrator enrolls users and assigns published profiles with UTC validity. Assignment changes and suspensions advance an enrollment generation. Cash execution rechecks eligibility and the stored generation against current records. |
+| Managed cash workspace | `employee.rbac.cash.transaction` accepts a register and catalog item for sales, or the requester's completed sale for a full refund. Preparation stores a server-calculated quote using the configured POS pricelist, company currency, fiscal position and tender. Confirmation reevaluates the quote before creating linked native `pos.order`, `pos.order.line` and `pos.payment` records. |
+| Native POS execution | A dedicated single-company POS user runs the narrowly scoped native operations in an ORM environment restricted to the register company. The order identifies the named cashier. The adapter invokes the native POS finalization method and records the native receipt reference. This keeps the operator workspace's ACLs separate from the technical user's POS ACLs. |
+| Refund approval | The magnitude is rounded in the register currency. Amounts strictly above the threshold enter Pending Approval. Amounts above the cap are refused. The manager reviews a reference with current register approval permission, and the requester confirms the operation. The request is bound to server-calculated amounts, source lines, tender and current generations. |
+| Concurrency and retries | The adapter locks the transaction, register, relevant enrollments, active session, and original sale as applicable. The cash request UUID is also the native order UUID. A repeated confirmation returns the existing completed result. The native order, payment, original-sale refund flag, and success audit record commit together. |
+| Native access boundary | Managed operators use named Odoo web sessions and the Employee RBAC workspace. Conditional global rules restrict native POS, accounting, and stock records for that group. The POS controller and model mutation guards cover the adapter's identified routes and models. Installation-specific controllers, third-party integrations, reports and privilege combinations require separate acceptance testing. |
+| Audit | `employee.rbac.event` records successful publication, preparation, approval and completion with actor, company, and related record reference. Explicit approver and cashier fields preserve responsibility when the technical account executes the native transaction. |
+
+## Pilot configuration and operation
+
+1. Put both addon directories on the Odoo addons path. Install **Employee RBAC** for the policy workspace and **Employee RBAC POS** for the cash workflow. Use an isolated database with a chart of accounts, a POS invoice journal, a company-currency pricelist, and one cash payment method without split transactions.
+2. Create separate named cashier and approver users with **Managed Register Operator**, each linked to an active employee in the pilot company. Configure a dedicated native POS user for technical execution in that company. Open the register through a trusted administrator before the pilot. Use a plain POS configuration with employee switching, presets and cash rounding disabled.
+3. Create a company operating area and a managed register. Set the native POS configuration, execution user, allowed named users, refund threshold and hard cap. Add eligible products to the managed register's catalogue. Start with an ordinary untracked product.
+4. As Policy Author, define and publish through a separate Policy Publisher the scoped sales, refund and approval roles and profiles. As Assignment Administrator, enroll and assign the cashier and approver to the register's scope. Enable the register for the isolated pilot.
+5. Open **Employee RBAC → Cash Sales and Refunds**. Prepare the sale to see the server quote. Confirm the cash sale and retain its receipt reference. Prepare a full refund for that sale. If approval is required, the approver opens **Review Cash Refund**, enters the reference and reviews the quote before approving. The cashier then confirms the refund.
+
+The pilot workflow covers one catalogue product per sale and a full return of a sale created by the same named cashier at the same register. Standard POS browser checkout, shared-device switching, offline cash handling, partial and mixed-tender refunds, external payment terminals, and generalized application coverage remain outside this pilot.
 
 ## Example workflows
 
@@ -63,7 +90,14 @@ The pilot uses named Odoo sessions for online cash sales and refunds at an assig
 - **Hosting:** Intended test environments include a private Odoo.sh development build and an isolated self-hosted Odoo 19 instance. The shared Odoo demo can be used to inspect standard workflows.
 - **Validation:** Release checks will cover clean installation, upgrades, intended access and denials under named employee accounts, multi-company isolation, and supported browser and server workflows. Approval tests will cover stale requests, concurrent execution, and retries.
 
-Installation instructions and the version-specific support matrix will be published with the first validated addon release.
+Odoo runtime tests are in each addon's `tests/` directory. The POS fixtures exercise inherited sales access, full refunds under and over the approval threshold, independent approval, repeated confirmation, expiry and selected direct record denials. Run both addon suites on disposable databases with the pinned Community source revision `3b260e42859bc31e09516f449e694b9459863f99` and PostgreSQL 16.
+
+```sh
+./odoo-bin --addons-path=addons,/path/to/base-rbac -d rbac_core -i employee_rbac --without-demo --test-tags /employee_rbac --stop-after-init
+./odoo-bin --addons-path=addons,/path/to/base-rbac -d rbac_pos -i employee_rbac_pos --without-demo --test-tags /employee_rbac_pos --stop-after-init
+```
+
+The POS suite uses Odoo's upstream POS fixtures and requires accounting dependencies. Phase 3 validation status will be recorded below after execution. Browser, multi-worker and deployment-specific acceptance remain release gates.
 
 ## Delivery roadmap
 

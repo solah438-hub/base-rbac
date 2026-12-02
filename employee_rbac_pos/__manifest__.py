@@ -1,0 +1,13 @@
+{
+    "name": "Employee RBAC POS",
+    "version": "19.0.1.0.0",
+    "category": "Sales/Point of Sale",
+    "summary": "Named-user cash sales and independently approved returns",
+    "license": "LGPL-3",
+    "depends": ["employee_rbac", "point_of_sale"],
+    "data": [
+        "security/ir.model.access.csv",
+        "security/rules.xml",
+        "views/register_views.xml",
+    ],
+}

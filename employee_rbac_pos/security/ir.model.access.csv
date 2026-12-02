@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_register_system,employee.rbac.register.system,model_employee_rbac_register,base.group_system,1,1,1,0
+access_register_item_system,employee.rbac.register_item.system,model_employee_rbac_register_item,base.group_system,1,1,1,1
+access_register_operator,employee.rbac.register.operator,model_employee_rbac_register,employee_rbac.group_operator,1,0,0,0
+access_register_item_operator,employee.rbac.register_item.operator,model_employee_rbac_register_item,employee_rbac.group_operator,1,0,0,0
+access_cash_transaction_operator,employee.rbac.cash_transaction.operator,model_employee_rbac_cash_transaction,employee_rbac.group_operator,1,1,1,0
+access_refund_approval_operator,employee.rbac.refund_approval.operator,model_employee_rbac_refund_approval,employee_rbac.group_operator,1,1,1,1

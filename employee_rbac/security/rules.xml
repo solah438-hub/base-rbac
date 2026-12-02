@@ -1,0 +1,17 @@
+<odoo>
+    <record id="rule_scope_company" model="ir.rule">
+        <field name="name">Employee RBAC scope company</field>
+        <field name="model_id" ref="model_employee_rbac_scope"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_assignment_company" model="ir.rule">
+        <field name="name">Employee RBAC assignment company</field>
+        <field name="model_id" ref="model_employee_rbac_assignment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_event_company" model="ir.rule">
+        <field name="name">Employee RBAC event company</field>
+        <field name="model_id" ref="model_employee_rbac_event"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

@@ -1,0 +1,137 @@
+from odoo import fields
+from odoo.exceptions import AccessError, UserError
+from odoo.fields import Command
+from odoo.tests import tagged
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
+
+
+@tagged("-at_install", "post_install")
+class TestCashWorkflow(CommonPosTest):
+    def setUp(self):
+        super().setUp()
+        self.config = self.pos_config_usd
+        pricelist = self.env["product.pricelist"].create({
+            "name": "Pilot prices", "currency_id": self.company.currency_id.id,
+        })
+        values = {
+            "pricelist_id": pricelist.id,
+            "available_pricelist_ids": [Command.set(pricelist.ids)],
+            "payment_method_ids": [Command.set(self.cash_payment_method.ids)],
+        }
+        if "module_pos_hr" in self.config._fields:
+            values["module_pos_hr"] = False
+        self.config.write(values)
+        self.open_new_session()
+        self.cashier = self._user("pilot.cashier", "employee_rbac.group_operator")
+        self.manager = self._user("pilot.approver", "employee_rbac.group_operator")
+        self.unassigned = self._user("pilot.unassigned", "employee_rbac.group_operator")
+        runner = self._user("pilot.runner", "point_of_sale.group_pos_user", employee=False)
+        author = self._user("pilot.author", "employee_rbac.group_author", employee=False)
+        publisher = self._user("pilot.publisher", "employee_rbac.group_publisher", employee=False)
+        self.assigner = self._user("pilot.assigner", "employee_rbac.group_assigner", employee=False)
+        scope = self.env["employee.rbac.scope"].sudo().create({"name": "Register A1", "company_id": self.company.id})
+        self.register = self.env["employee.rbac.register"].sudo().create({
+            "name": "Register A1", "scope_id": scope.id, "config_id": self.config.id,
+            "runner_id": runner.id, "allowed_user_ids": [Command.set((self.cashier | self.manager | self.unassigned).ids)],
+            "approval_threshold": 50, "refund_cap": 100, "enabled": True,
+        })
+        self.item = self.env["employee.rbac.register.item"].sudo().create({
+            "name": "Ten-unit product", "register_id": self.register.id,
+            "product_id": self.ten_dollars_no_tax.product_variant_id.id,
+        })
+        roles = self.env["employee.rbac.role"].with_user(author)
+        parent = roles.create({"name": "Cash sales", "permission_ids": [
+            Command.create({"operation": "pos_sale", "effect": "allow"}),
+        ]})
+        parent.with_user(publisher).action_publish()
+        cashier_role = roles.create({
+            "name": "Cashier", "inherited_ids": [Command.link(parent.id)], "permission_ids": [
+                Command.create({"operation": "pos_refund", "effect": "allow"}),
+                Command.create({"operation": "pos_approve", "effect": "allow"}),
+            ],
+        })
+        manager_role = roles.create({"name": "Approver", "permission_ids": [
+            Command.create({"operation": "pos_approve", "effect": "allow"}),
+        ]})
+        for user, role in ((self.cashier, cashier_role), (self.manager, manager_role)):
+            role.with_user(publisher).action_publish()
+            profile = self.env["employee.rbac.profile"].with_user(author).create({
+                "name": role.name, "role_ids": [Command.link(role.id)],
+            })
+            profile.with_user(publisher).action_publish()
+            enrollment = self.env["employee.rbac.enrollment"].with_user(self.assigner).create({"user_id": user.id})
+            self.env["employee.rbac.assignment"].with_user(self.assigner).create({
+                "enrollment_id": enrollment.id, "profile_id": profile.id, "scope_id": scope.id,
+            })
+
+    def _user(self, login, group, *, employee=True):
+        user = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+            "name": login, "login": login, "company_id": self.company.id,
+            "company_ids": [Command.set(self.company.ids)],
+            "group_ids": [Command.set((self.env.ref("base.group_user") | self.env.ref(group)).ids)],
+        })
+        if employee:
+            self.env["hr.employee"].sudo().create({
+                "name": login, "user_id": user.id, "company_id": self.company.id,
+            })
+        return user
+
+    def _transaction(self, **vals):
+        return self.env["employee.rbac.cash.transaction"].with_user(self.cashier).create({
+            "register_id": self.register.id, **vals,
+        })
+
+    def _sale(self, quantity):
+        sale = self._transaction(item_id=self.item.id, quantity=quantity)
+        sale.action_prepare()
+        sale.action_complete()
+        self.assertEqual(sale.state, "done")
+        self.assertEqual(sale.sudo().native_order_id.state, "paid")
+        self.assertEqual(sale.sudo().native_order_id.user_id, self.cashier)
+        return sale
+
+    def _approver(self, refund, user=None):
+        return self.env["employee.rbac.refund.approval"].with_user(user or self.manager).create({
+            "reference": refund.name,
+        })
+
+    def test_inherited_sale_and_approved_full_refund(self):
+        sale = self._sale(6)
+        refund = self._transaction(kind="refund", original_id=sale.id)
+        refund.action_prepare()
+        self.assertEqual(refund.state, "pending")
+        with self.assertRaises(UserError):
+            refund.action_complete()
+        with self.assertRaises(AccessError):
+            self._approver(refund, self.cashier).action_review()
+        with self.assertRaises(AccessError):
+            self._approver(refund, self.unassigned).action_review()
+        manager = self._approver(refund)
+        manager.action_review()
+        manager.action_approve()
+        refund.action_complete()
+        refund.action_complete()
+        native = refund.sudo().native_order_id
+        self.assertEqual(native.state, "paid")
+        self.assertEqual(native.payment_ids.amount, -60)
+        self.assertEqual(native.lines.refunded_orderline_id, sale.sudo().native_order_id.lines)
+        self.assertTrue(sale.refunded)
+        with self.assertRaises(UserError):
+            self._transaction(kind="refund", original_id=sale.id).action_prepare()
+
+    def test_threshold_expiry_and_denied_read(self):
+        sale = self._sale(5)
+        refund = self._transaction(kind="refund", original_id=sale.id)
+        refund.action_prepare()
+        self.assertEqual(refund.state, "ready")
+        self.env.cr.execute(
+            "UPDATE employee_rbac_cash_transaction SET expires_at = %s WHERE id = %s",
+            (fields.Datetime.to_datetime("2000-01-01"), refund.id),
+        )
+        refund.invalidate_recordset(["expires_at"])
+        with self.assertRaises(UserError):
+            refund.action_complete()
+        with self.assertRaises(AccessError):
+            sale.sudo().native_order_id.with_user(self.cashier).check_access("read")
+        with self.assertRaises(AccessError):
+            self.config.invoice_journal_id.with_user(self.cashier).check_access("read")

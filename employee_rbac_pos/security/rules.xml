@@ -1,0 +1,87 @@
+<odoo>
+    <record id="rule_register_boundary" model="ir.rule">
+        <field name="name">Managed registers register</field>
+        <field name="model_id" ref="model_employee_rbac_register"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)] + ([('allowed_user_ids', 'in', [user.id])] if user.has_group('employee_rbac.group_operator') else [])</field>
+    </record>
+    <record id="rule_register_item_boundary" model="ir.rule">
+        <field name="name">Managed registers register item</field>
+        <field name="model_id" ref="model_employee_rbac_register_item"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)] + ([('register_id.allowed_user_ids', 'in', [user.id])] if user.has_group('employee_rbac.group_operator') else [])</field>
+    </record>
+    <record id="rule_cash_transaction_boundary" model="ir.rule">
+        <field name="name">Managed registers cash transaction</field>
+        <field name="model_id" ref="model_employee_rbac_cash_transaction"/>
+        <field name="domain_force">[('company_id', 'in', company_ids), ('requester_id', '=', user.id)]</field>
+    </record>
+    <record id="rule_pos_config_boundary" model="ir.rule">
+        <field name="name">Managed registers pos config</field>
+        <field name="model_id" ref="point_of_sale.model_pos_config"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_pos_session_boundary" model="ir.rule">
+        <field name="name">Managed registers pos session</field>
+        <field name="model_id" ref="point_of_sale.model_pos_session"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_pos_order_boundary" model="ir.rule">
+        <field name="name">Managed registers pos order</field>
+        <field name="model_id" ref="point_of_sale.model_pos_order"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_pos_order_line_boundary" model="ir.rule">
+        <field name="name">Managed registers pos order line</field>
+        <field name="model_id" ref="point_of_sale.model_pos_order_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_pos_payment_boundary" model="ir.rule">
+        <field name="name">Managed registers pos payment</field>
+        <field name="model_id" ref="point_of_sale.model_pos_payment"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_account_move_boundary" model="ir.rule">
+        <field name="name">Managed registers account move</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_account_move_line_boundary" model="ir.rule">
+        <field name="name">Managed registers account move line</field>
+        <field name="model_id" ref="account.model_account_move_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_account_journal_boundary" model="ir.rule">
+        <field name="name">Managed registers account journal</field>
+        <field name="model_id" ref="account.model_account_journal"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_picking_boundary" model="ir.rule">
+        <field name="name">Managed registers stock picking</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_move_boundary" model="ir.rule">
+        <field name="name">Managed registers stock move</field>
+        <field name="model_id" ref="stock.model_stock_move"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_move_line_boundary" model="ir.rule">
+        <field name="name">Managed registers stock move line</field>
+        <field name="model_id" ref="stock.model_stock_move_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_quant_boundary" model="ir.rule">
+        <field name="name">Managed registers stock quant</field>
+        <field name="model_id" ref="stock.model_stock_quant"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_warehouse_boundary" model="ir.rule">
+        <field name="name">Managed registers stock warehouse</field>
+        <field name="model_id" ref="stock.model_stock_warehouse"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_stock_location_boundary" model="ir.rule">
+        <field name="name">Managed registers stock location</field>
+        <field name="model_id" ref="stock.model_stock_location"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+</odoo>

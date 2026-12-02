@@ -1,0 +1,34 @@
+<odoo>
+    <record id="category_employee_rbac" model="ir.module.category">
+        <field name="name">Employee RBAC</field>
+    </record>
+    <record id="privilege_employee_rbac" model="res.groups.privilege">
+        <field name="name">Employee RBAC</field>
+        <field name="category_id" ref="category_employee_rbac"/>
+    </record>
+    <record id="group_author" model="res.groups">
+        <field name="name">Policy Author</field>
+        <field name="privilege_id" ref="privilege_employee_rbac"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="group_publisher" model="res.groups">
+        <field name="name">Policy Publisher</field>
+        <field name="privilege_id" ref="privilege_employee_rbac"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="group_assigner" model="res.groups">
+        <field name="name">Assignment Administrator</field>
+        <field name="privilege_id" ref="privilege_employee_rbac"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="group_auditor" model="res.groups">
+        <field name="name">Audit Reviewer</field>
+        <field name="privilege_id" ref="privilege_employee_rbac"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+    <record id="group_operator" model="res.groups">
+        <field name="name">Managed Register Operator</field>
+        <field name="privilege_id" ref="privilege_employee_rbac"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

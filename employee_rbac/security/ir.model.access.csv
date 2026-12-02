@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_enrollment_assigner,employee.rbac.enrollment.assigner,model_employee_rbac_enrollment,group_assigner,1,1,1,0
+access_scope_assigner,employee.rbac.scope.assigner,model_employee_rbac_scope,group_assigner,1,1,1,0
+access_scope_author,employee.rbac.scope.author,model_employee_rbac_scope,group_author,1,0,0,0
+access_role_author,employee.rbac.role.author,model_employee_rbac_role,group_author,1,1,1,1
+access_role_publisher,employee.rbac.role.publisher,model_employee_rbac_role,group_publisher,1,0,0,0
+access_permission_author,employee.rbac.permission.author,model_employee_rbac_permission,group_author,1,1,1,1
+access_permission_publisher,employee.rbac.permission.publisher,model_employee_rbac_permission,group_publisher,1,0,0,0
+access_profile_author,employee.rbac.profile.author,model_employee_rbac_profile,group_author,1,1,1,1
+access_profile_publisher,employee.rbac.profile.publisher,model_employee_rbac_profile,group_publisher,1,0,0,0
+access_profile_assigner,employee.rbac.profile.assigner,model_employee_rbac_profile,group_assigner,1,0,0,0
+access_assignment_assigner,employee.rbac.assignment.assigner,model_employee_rbac_assignment,group_assigner,1,1,1,0
+access_event_auditor,employee.rbac.event.auditor,model_employee_rbac_event,group_auditor,1,0,0,0

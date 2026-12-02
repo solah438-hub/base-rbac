@@ -1,0 +1,46 @@
+name: Odoo 19 addon tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: [employee_rbac, employee_rbac_pos]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare pinned Odoo source and PostgreSQL
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/odoo"
+          git -C "$RUNNER_TEMP/odoo" fetch --depth=1 https://github.com/odoo/odoo.git 3b260e42859bc31e09516f449e694b9459863f99
+          git -C "$RUNNER_TEMP/odoo" checkout --detach FETCH_HEAD
+          docker network create odoo-tests
+          docker run -d --name db --network odoo-tests -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=test-only postgres:16
+          for attempt in $(seq 1 30); do
+            if docker exec db pg_isready -U odoo; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Install and test selected addon
+        env:
+          ADDON: ${{ matrix.addon }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network odoo-tests --entrypoint python3 \
+            -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" -v "$GITHUB_WORKSPACE:/mnt/addons:ro" odoo:19.0 \
+            /opt/odoo/odoo-bin --db_host=db --db_user=odoo --db_password=test-only \
+            --addons-path=/opt/odoo/addons,/mnt/addons -d rbac_tests -i "$ADDON" \
+            --without-demo --test-tags "/$ADDON" --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/odoo-test.log"
+          grep -E '0 failed, 0 error' "$RUNNER_TEMP/odoo-test.log"
+          if [ "$ADDON" = employee_rbac_pos ]; then
+            grep -E 'Starting TestCashWorkflow.test_inherited_sale_and_approved_full_refund' "$RUNNER_TEMP/odoo-test.log"
+          fi

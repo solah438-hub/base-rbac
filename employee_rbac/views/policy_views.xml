@@ -1,0 +1,99 @@
+<odoo>
+    <menuitem id="menu_employee_rbac" name="Employee RBAC" sequence="70"/>
+    <record id="view_enrollment_list" model="ir.ui.view">
+        <field name="model">employee.rbac.enrollment</field>
+        <field name="arch" type="xml"><list><field name="user_id"/><field name="suspended"/></list></field>
+    </record>
+    <record id="view_enrollment_form" model="ir.ui.view">
+        <field name="model">employee.rbac.enrollment</field>
+        <field name="arch" type="xml">
+            <form><sheet><group><field name="user_id"/><field name="suspended"/></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_enrollment" model="ir.actions.act_window">
+        <field name="name">Enrollments</field>
+        <field name="res_model">employee.rbac.enrollment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_enrollment" name="Enrollments" parent="menu_employee_rbac" action="action_enrollment" groups="employee_rbac.group_assigner"/>
+    <record id="view_scope_list" model="ir.ui.view">
+        <field name="model">employee.rbac.scope</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="company_id"/></list></field>
+    </record>
+    <record id="view_scope_form" model="ir.ui.view">
+        <field name="model">employee.rbac.scope</field>
+        <field name="arch" type="xml">
+            <form><sheet><group><field name="name"/><field name="company_id"/></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_scope" model="ir.actions.act_window">
+        <field name="name">Operating Areas</field>
+        <field name="res_model">employee.rbac.scope</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_scope" name="Operating Areas" parent="menu_employee_rbac" action="action_scope" groups="employee_rbac.group_assigner"/>
+    <record id="view_role_list" model="ir.ui.view">
+        <field name="model">employee.rbac.role</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="author_id"/><field name="published"/></list></field>
+    </record>
+    <record id="view_role_form" model="ir.ui.view">
+        <field name="model">employee.rbac.role</field>
+        <field name="arch" type="xml">
+            <form><header><button name="action_publish" type="object" string="Publish" invisible="published" groups="employee_rbac.group_publisher" class="oe_highlight"/><field name="published" invisible="1"/></header><sheet><group><field name="name"/><field name="author_id"/><field name="published"/><field name="inherited_ids" readonly="published"/><field name="permission_ids" readonly="published"><list editable="bottom"><field name="operation"/><field name="effect"/><field name="scope_id"/></list></field></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_role" model="ir.actions.act_window">
+        <field name="name">Roles</field>
+        <field name="res_model">employee.rbac.role</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_role" name="Roles" parent="menu_employee_rbac" action="action_role" groups="employee_rbac.group_author,employee_rbac.group_publisher"/>
+    <record id="view_profile_list" model="ir.ui.view">
+        <field name="model">employee.rbac.profile</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="author_id"/><field name="published"/></list></field>
+    </record>
+    <record id="view_profile_form" model="ir.ui.view">
+        <field name="model">employee.rbac.profile</field>
+        <field name="arch" type="xml">
+            <form><header><button name="action_publish" type="object" string="Publish" invisible="published" groups="employee_rbac.group_publisher" class="oe_highlight"/><field name="published" invisible="1"/></header><sheet><group><field name="name"/><field name="author_id"/><field name="published"/><field name="role_ids" readonly="published"/></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_profile" model="ir.actions.act_window">
+        <field name="name">Profiles</field>
+        <field name="res_model">employee.rbac.profile</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_profile" name="Profiles" parent="menu_employee_rbac" action="action_profile" groups="employee_rbac.group_author,employee_rbac.group_publisher,employee_rbac.group_assigner"/>
+    <record id="view_assignment_list" model="ir.ui.view">
+        <field name="model">employee.rbac.assignment</field>
+        <field name="arch" type="xml"><list><field name="enrollment_id"/><field name="profile_id"/><field name="scope_id"/><field name="company_id"/><field name="starts_at"/><field name="ends_at"/><field name="revoked"/></list></field>
+    </record>
+    <record id="view_assignment_form" model="ir.ui.view">
+        <field name="model">employee.rbac.assignment</field>
+        <field name="arch" type="xml">
+            <form><sheet><group><field name="enrollment_id"/><field name="profile_id"/><field name="scope_id"/><field name="company_id"/><field name="starts_at"/><field name="ends_at"/><field name="revoked"/></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_assignment" model="ir.actions.act_window">
+        <field name="name">Assignments</field>
+        <field name="res_model">employee.rbac.assignment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_assignment" name="Assignments" parent="menu_employee_rbac" action="action_assignment" groups="employee_rbac.group_assigner"/>
+    <record id="view_event_list" model="ir.ui.view">
+        <field name="model">employee.rbac.event</field>
+        <field name="arch" type="xml"><list><field name="name"/><field name="user_id"/><field name="company_id"/><field name="reference"/><field name="create_date"/></list></field>
+    </record>
+    <record id="view_event_form" model="ir.ui.view">
+        <field name="model">employee.rbac.event</field>
+        <field name="arch" type="xml">
+            <form><sheet><group><field name="name"/><field name="user_id"/><field name="company_id"/><field name="reference"/><field name="create_date"/></group></sheet></form>
+        </field>
+    </record>
+    <record id="action_event" model="ir.actions.act_window">
+        <field name="name">Audit Events</field>
+        <field name="res_model">employee.rbac.event</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_event" name="Audit Events" parent="menu_employee_rbac" action="action_event" groups="employee_rbac.group_auditor"/>
+</odoo>

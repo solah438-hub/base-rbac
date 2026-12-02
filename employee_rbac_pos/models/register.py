@@ -1,0 +1,104 @@
+from odoo import SUPERUSER_ID, _, api, fields, models
+from odoo.exceptions import AccessError, ValidationError
+
+from .native_boundary import CASH_EXECUTION
+
+
+class POSPermission(models.Model):
+    _inherit = "employee.rbac.permission"
+
+    @api.model
+    def _operations(self):
+        return super()._operations() + [
+            ("pos_sale", "Sell for cash"),
+            ("pos_refund", "Refund a cash sale"),
+            ("pos_approve", "Approve a cash refund"),
+        ]
+
+
+class Register(models.Model):
+    _name = "employee.rbac.register"
+    _description = "Controlled cash register"
+    _check_company_auto = True
+
+    name = fields.Char(required=True)
+    scope_id = fields.Many2one("employee.rbac.scope", required=True, ondelete="restrict", check_company=True)
+    company_id = fields.Many2one(related="scope_id.company_id", store=True, index=True)
+    currency_id = fields.Many2one(related="company_id.currency_id")
+    config_id = fields.Many2one("pos.config", required=True, ondelete="restrict", check_company=True,
+                               groups="base.group_system")
+    runner_id = fields.Many2one("res.users", required=True, ondelete="restrict", groups="base.group_system",
+                                help="Dedicated single-company technical POS user.")
+    allowed_user_ids = fields.Many2many("res.users", groups="base.group_system", string="Named Users")
+    approval_threshold = fields.Monetary(required=True)
+    refund_cap = fields.Monetary(required=True)
+    enabled = fields.Boolean(default=False)
+    item_ids = fields.One2many("employee.rbac.register.item", "register_id")
+    _unique_scope = models.Constraint("UNIQUE(scope_id)", "One register per operating area.")
+    _unique_config = models.Constraint("UNIQUE(config_id)", "One managed register per POS configuration.")
+    _valid_thresholds = models.Constraint(
+        "CHECK(approval_threshold >= 0 AND refund_cap >= approval_threshold)",
+        "Refund cap must be at least the nonnegative approval threshold.",
+    )
+
+    def write(self, vals):
+        if {"scope_id", "config_id"} & vals.keys():
+            raise AccessError(_("Create a new managed register to change its operating area or POS."))
+        self.lock_for_update()
+        return super().write(vals)
+
+    def _authorize(self, operation):
+        self.ensure_one()
+        user = self.env.user
+        if not user.has_group("employee_rbac.group_operator") or user.has_group("point_of_sale.group_pos_user"):
+            raise AccessError(_("Use a named register-operator account without native POS access."))
+        self.check_access("read")
+        register = self.sudo()
+        register.lock_for_update()
+        if not register.enabled or register.company_id != self.env.company or user not in register.allowed_user_ids:
+            raise AccessError(_("The register is unavailable for this user and company."))
+        return self.env["employee.rbac.enrollment"]._authorize(user, register.scope_id, operation)
+
+    def _execution_session(self):
+        self.ensure_one()
+        register = self.sudo()
+        runner = register.runner_id
+        if (runner.id == SUPERUSER_ID or not runner.active or runner.share or runner.company_ids != register.company_id
+                or runner.has_group("base.group_system") or runner.has_group("employee_rbac.group_operator")
+                or not runner.has_group("point_of_sale.group_pos_user")
+                or self.env["employee.rbac.enrollment"].sudo().search_count([("user_id", "=", runner.id)])):
+            raise ValidationError(_("Configure a dedicated, single-company native POS user."))
+        config = register.config_id.with_user(runner).with_context(
+            {}, allowed_company_ids=register.company_id.ids, _employee_cash_execution=CASH_EXECUTION,
+        )
+        config.check_access("read")
+        if ("module_pos_hr" in config._fields and config.sudo().module_pos_hr
+                or config.cash_rounding or config.use_presets or not config.pricelist_id
+                or config.currency_id != register.currency_id or not config.invoice_journal_id):
+            raise ValidationError(_("This pilot requires a plain same-currency POS with a pricelist and invoice journal."))
+        session = config.current_session_id
+        if not session or session.state != "opened" or session.rescue:
+            raise ValidationError(_("Open the configured POS session before processing cash."))
+        session.check_access("read")
+        session.lock_for_update()
+        cash = config.payment_method_ids.filtered(lambda method: method.is_cash_count and not method.split_transactions)
+        if len(cash) != 1:
+            raise ValidationError(_("Configure exactly one cash payment method without split transactions."))
+        return session, cash
+
+
+class RegisterItem(models.Model):
+    _name = "employee.rbac.register.item"
+    _description = "Managed register catalogue item"
+    _check_company_auto = True
+
+    name = fields.Char(required=True)
+    register_id = fields.Many2one("employee.rbac.register", required=True, ondelete="cascade", check_company=True)
+    company_id = fields.Many2one(related="register_id.company_id", store=True, index=True)
+    product_id = fields.Many2one("product.product", required=True, ondelete="restrict", check_company=True,
+                                groups="base.group_system")
+
+    def write(self, vals):
+        if {"register_id", "product_id"} & vals.keys():
+            raise AccessError(_("Add a new catalogue item to change the register or product."))
+        return super().write(vals)
