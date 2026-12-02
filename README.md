@@ -5,6 +5,10 @@ Employee RBAC is an Odoo 19 development project for managing where employees can
 > **Project status · Phase 3 review candidate**  
 > The source targets Odoo 19.0 Community. Treat the managed register workflow as a pilot. See the validation section for the test coverage and current evidence.
 
+[![Open Odoo 19 test results](https://img.shields.io/badge/Odoo_19-Test_results-5C3E66?style=for-the-badge)](TESTING.md)
+
+The test report lists the pinned Odoo and PostgreSQL environment, each automated case, its result, links to the GitHub Actions runs, and the acceptance checks that still need evidence.
+
 ## Contents
 
 - [Capabilities](#capabilities)
@@ -97,5 +101,5 @@ Odoo runtime tests are in each addon's `tests/` directory. The POS fixtures exer
 ./odoo-bin --addons-path=addons,/path/to/base-rbac -d rbac_pos -i employee_rbac_pos --without-demo --test-tags /employee_rbac_pos --stop-after-init
 ```
 
-The POS suite uses Odoo's upstream POS fixtures and requires accounting dependencies. Phase 3 validation status will be recorded below after execution. Browser, multi-worker and deployment-specific acceptance remain release gates.
+The POS suite uses Odoo's upstream POS fixtures and requires accounting dependencies. Both clean installs passed on the pinned Community build, with four automated tests passing across the two jobs. Browser, multi-worker and deployment-specific acceptance remain open. [Detailed results](TESTING.md) · [GitHub Actions run](https://github.com/solah438-hub/base-rbac/actions/runs/46964614807)
 
