@@ -2,8 +2,8 @@
 
 Employee RBAC is a planned Odoo 19 addon for managing where employees can work, which records they can access, and which business operations they can perform. It brings role-based access control (RBAC), transaction approvals, and access reviews into a single administration workspace.
 
-> **Project status · Phase 1 complete**  
-> This repository currently contains the project README. The first installable addon, supported Odoo editions, and verified application coverage will be documented as development and testing progress.
+> **Project status · Architecture ready for review**  
+> The design targets Odoo 19.0 Community with a core access-management addon and an optional Point of Sale integration. Implementation and runtime validation are planned for the next phase.
 
 ## Contents
 
@@ -51,6 +51,10 @@ These examples illustrate the planned behavior. Each workflow will depend on the
 For a managed operation, the server verifies the employee, active company, and session. It checks the applicable Odoo permissions and the addon’s role, scope, and operation policy. If policy requires approval, the server verifies that approval against the transaction before allowing the action. Effective-access views explain which grants, restrictions, and approval conditions apply.
 
 Menus and buttons reflect the user’s available actions. Enforcement takes place at verified server entry points. Each application integration will document the supported operations and channels, along with conditions such as company scope or offline POS availability.
+
+### First planned workflow
+
+The pilot uses named Odoo sessions for online cash sales and refunds at an assigned register. A refund above the configured threshold requires a separate manager’s approval bound to that transaction. The acceptance criteria include single-use approval, retry handling, register and company isolation, and restrictions on unrelated accounting and inventory data. Shared-terminal PIN switching, offline checkout, and payment-terminal integrations require separate validation.
 
 ## Compatibility and testing
 
