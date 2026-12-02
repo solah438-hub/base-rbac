@@ -14,7 +14,6 @@ Employee RBAC is an Odoo 19 development project for managing where employees can
 - [Administration and employee experience](#administration-and-employee-experience)
 - [How authorization is intended to work](#how-authorization-is-intended-to-work)
 - [Compatibility and testing](#compatibility-and-testing)
-- [Delivery roadmap](#delivery-roadmap)
 
 ## Capabilities
 
@@ -46,10 +45,10 @@ Employee RBAC is an Odoo 19 development project for managing where employees can
 ## Pilot configuration and operation
 
 1. Put both addon directories on the Odoo addons path. Install **Employee RBAC** for the policy workspace and **Employee RBAC POS** for the cash workflow. Use an isolated database with a chart of accounts, a POS invoice journal, a company-currency pricelist, and one cash payment method without split transactions.
-2. Create separate named cashier and approver users with **Managed Register Operator**, each linked to an active employee in the pilot company. Configure a dedicated native POS user for technical execution in that company. Open the register through a trusted administrator before the pilot. Use a plain POS configuration with employee switching, presets and cash rounding disabled.
+2. Create separate named cashier and approver users with **Managed Register Operator** and its inherited internal-user groups. Each needs an active employee in the pilot company. Configure a dedicated native POS user for technical execution in that company. Open the register through a trusted administrator before the pilot. Use a plain POS configuration with employee switching, presets and cash rounding disabled.
 3. Create a company operating area and a managed register. Set the native POS configuration, execution user, allowed named users, refund threshold and hard cap. Add eligible products to the managed register's catalogue. Start with an ordinary untracked product.
 4. As Policy Author, define and publish through a separate Policy Publisher the scoped sales, refund and approval roles and profiles. As Assignment Administrator, enroll and assign the cashier and approver to the register's scope. Enable the register for the isolated pilot.
-5. Open **Employee RBAC → Cash Sales and Refunds**. Prepare the sale to see the server quote. Confirm the cash sale and retain its receipt reference. Prepare a full refund for that sale. If approval is required, the approver opens **Review Cash Refund**, enters the reference and reviews the quote before approving. The cashier then confirms the refund.
+5. Open **Employee RBAC → Cash Sales and Refunds**. Prepare the sale to see the server quote. Record the sale and retain its receipt reference. Prepare a full refund for that sale. If approval is required, the approver opens **Review Cash Refund**, enters the reference and reviews the quote before approving. The cashier records the refund and uses its new completed receipt reference before paying cash.
 
 The pilot workflow covers one catalogue product per sale and a full return of a sale created by the same named cashier at the same register. Standard POS browser checkout, shared-device switching, offline cash handling, partial and mixed-tender refunds, external payment terminals, and generalized application coverage remain outside this pilot.
 
@@ -99,11 +98,3 @@ Odoo runtime tests are in each addon's `tests/` directory. The POS fixtures exer
 
 The POS suite uses Odoo's upstream POS fixtures and requires accounting dependencies. Phase 3 validation status will be recorded below after execution. Browser, multi-worker and deployment-specific acceptance remain release gates.
 
-## Delivery roadmap
-
-| Phase | Deliverable |
-| --- | --- |
-| **1 · Project README** | Publish module goals, planned capabilities, and compatibility status. |
-| **2 · Architecture and feasibility** | Define the identity model, permission rules, application boundaries, and acceptance criteria for a first supported workflow. |
-| **3 · Implementation and validation** | Build the addon and required integrations, exercise the agreed workflows, and document verified coverage. |
-| **4 · Security review** | Review access boundaries, address findings, and repeat the affected validation before release. |

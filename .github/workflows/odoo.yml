@@ -24,7 +24,7 @@ jobs:
           git -C "$RUNNER_TEMP/odoo" fetch --depth=1 https://github.com/odoo/odoo.git 3b260e42859bc31e09516f449e694b9459863f99
           git -C "$RUNNER_TEMP/odoo" checkout --detach FETCH_HEAD
           docker network create odoo-tests
-          docker run -d --name db --network odoo-tests -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=test-only postgres:16
+          docker run -d --name db --network odoo-tests -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=test-only postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
           for attempt in $(seq 1 30); do
             if docker exec db pg_isready -U odoo; then exit 0; fi
             sleep 2
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm --network odoo-tests --entrypoint python3 \
-            -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" -v "$GITHUB_WORKSPACE:/mnt/addons:ro" odoo:19.0 \
+            -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" -v "$GITHUB_WORKSPACE:/mnt/addons:ro" odoo:19.0@sha256:3183c50b5b093d91920bc92bb5213f3cf2292ba3d7d37a53c591bc0f2ec2f260 \
             /opt/odoo/odoo-bin --db_host=db --db_user=odoo --db_password=test-only \
             --addons-path=/opt/odoo/addons,/mnt/addons -d rbac_tests -i "$ADDON" \
             --without-demo --test-tags "/$ADDON" --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/odoo-test.log"

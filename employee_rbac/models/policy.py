@@ -10,13 +10,6 @@ class Enrollment(models.Model):
     suspended = fields.Boolean()
     _unique_user = models.Constraint("UNIQUE(user_id)", "User is already enrolled.")
 
-    def write(self, vals):
-        if set(vals) != {"suspended"} or self.env.user in self.user_id:
-            raise AccessError(_("Only a separate administrator can suspend an enrollment."))
-        self.check_access("write")
-        self._policy_changed()
-        return super().write(vals)
-
     @api.ondelete(at_uninstall=False)
     def _keep_enrollment(self):
         raise AccessError(_("Suspend the enrollment to revoke its access."))
@@ -203,9 +196,15 @@ class EnrollmentPolicy(models.Model):
 
     generation = fields.Integer(default=0, readonly=True)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        return super().create([dict(vals, generation=0) for vals in vals_list])
+
     def write(self, vals):
-        if "generation" in vals:
-            raise AccessError(_("The policy engine manages the enrollment generation."))
+        self.check_access("write")
+        if set(vals) != {"suspended"} or self.env.user in self.user_id:
+            raise AccessError(_("Only a separate administrator can suspend an enrollment."))
+        self._policy_changed()
         return super().write(vals)
 
     def _policy_changed(self):

@@ -33,6 +33,7 @@ class Register(models.Model):
     approval_threshold = fields.Monetary(required=True)
     refund_cap = fields.Monetary(required=True)
     enabled = fields.Boolean(default=False)
+    revision = fields.Integer(default=0, readonly=True, copy=False)
     item_ids = fields.One2many("employee.rbac.register.item", "register_id")
     _unique_scope = models.Constraint("UNIQUE(scope_id)", "One register per operating area.")
     _unique_config = models.Constraint("UNIQUE(config_id)", "One managed register per POS configuration.")
@@ -42,16 +43,19 @@ class Register(models.Model):
     )
 
     def write(self, vals):
-        if {"scope_id", "config_id"} & vals.keys():
+        if {"scope_id", "config_id", "revision"} & vals.keys():
             raise AccessError(_("Create a new managed register to change its operating area or POS."))
         self.lock_for_update()
-        return super().write(vals)
+        for register in self:
+            super(Register, register).write(dict(vals, revision=register.revision + 1))
+        return True
 
     def _authorize(self, operation):
         self.ensure_one()
         user = self.env.user
-        if not user.has_group("employee_rbac.group_operator") or user.has_group("point_of_sale.group_pos_user"):
-            raise AccessError(_("Use a named register-operator account without native POS access."))
+        operator = self.env.ref("employee_rbac.group_operator")
+        if not user.has_group("employee_rbac.group_operator") or user.sudo().all_group_ids - operator.all_implied_ids:
+            raise AccessError(_("Use a dedicated named register operator with the pilot group only."))
         self.check_access("read")
         register = self.sudo()
         register.lock_for_update()
@@ -72,6 +76,7 @@ class Register(models.Model):
             {}, allowed_company_ids=register.company_id.ids, _employee_cash_execution=CASH_EXECUTION,
         )
         config.check_access("read")
+        config.lock_for_update()
         if ("module_pos_hr" in config._fields and config.sudo().module_pos_hr
                 or config.cash_rounding or config.use_presets or not config.pricelist_id
                 or config.currency_id != register.currency_id or not config.invoice_journal_id):

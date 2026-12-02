@@ -21,7 +21,8 @@ class TestCashWorkflow(CommonPosTest):
         if "module_pos_hr" in self.config._fields:
             values["module_pos_hr"] = False
         self.config.write(values)
-        self.open_new_session()
+        self.config.open_ui()
+        self.config.current_session_id.set_opening_control(0, None)
         self.cashier = self._user("pilot.cashier", "employee_rbac.group_operator")
         self.manager = self._user("pilot.approver", "employee_rbac.group_operator")
         self.unassigned = self._user("pilot.unassigned", "employee_rbac.group_operator")
@@ -135,3 +136,15 @@ class TestCashWorkflow(CommonPosTest):
             sale.sudo().native_order_id.with_user(self.cashier).check_access("read")
         with self.assertRaises(AccessError):
             self.config.invoice_journal_id.with_user(self.cashier).check_access("read")
+
+    def test_cap_and_stale_sale_quote(self):
+        sale = self._sale(11)
+        with self.assertRaises(AccessError):
+            self._transaction(kind="refund", original_id=sale.id).action_prepare()
+        self.assertFalse(sale.refunded)
+        draft = self._transaction(item_id=self.item.id, quantity=1)
+        draft.action_prepare()
+        self.register.sudo().write({"approval_threshold": 40})
+        with self.assertRaises(UserError):
+            draft.action_complete()
+        self.assertFalse(draft.sudo().native_order_id)

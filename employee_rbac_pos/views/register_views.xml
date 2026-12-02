@@ -30,7 +30,7 @@
         <field name="arch" type="xml">
             <form duplicate="0"><header>
                 <button name="action_prepare" type="object" string="Prepare" invisible="state != 'draft'" class="oe_highlight"/>
-                <button name="action_complete" type="object" string="Confirm Cash Movement" invisible="state not in ('ready', 'approved')" class="oe_highlight" confirm="Confirm after exchanging the displayed cash amount."/>
+                <button name="action_complete" type="object" string="Record Cash Transaction" invisible="state not in ('ready', 'approved')" class="oe_highlight" confirm="Verify the displayed amount before recording this transaction."/>
                 <field name="state" widget="statusbar" statusbar_visible="draft,ready,done"/>
             </header><sheet><group>
                 <field name="name" invisible="state == 'draft'"/><field name="register_id" readonly="state != 'draft'"/>
