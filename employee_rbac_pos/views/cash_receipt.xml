@@ -1,0 +1,23 @@
+<odoo>
+    <record id="action_cash_receipt" model="ir.actions.report">
+        <field name="name">Managed Cash Receipt</field>
+        <field name="model">employee.rbac.cash.transaction</field>
+        <field name="report_type">qweb-html</field>
+        <field name="report_name">employee_rbac_pos.cash_receipt</field>
+        <field name="group_ids" eval="[(4, ref('employee_rbac.group_operator'))]"/>
+    </record>
+    <template id="cash_receipt">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="transaction">
+                <div t-if="transaction.state == 'done'" class="page">
+                    <h2>Managed Cash Receipt</h2>
+                    <p><strong t-field="transaction.company_id"/></p>
+                    <p><span t-field="transaction.register_id"/></p>
+                    <p><span t-field="transaction.kind"/> <span t-field="transaction.amount"/></p>
+                    <p>POS reference <span t-field="transaction.receipt"/></p>
+                    <p>Transaction reference <span t-field="transaction.name"/></p>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -41,6 +41,7 @@ Employee RBAC is an Odoo 19 development project for managing where employees can
 | Concurrency and retries | The adapter locks the transaction, register, relevant enrollments, active session, and original sale as applicable. The cash request UUID is also the native order UUID. A repeated confirmation returns the existing completed result. The native order, payment, original-sale refund flag, and success audit record commit together. |
 | Native access boundary | Managed operators use named Odoo web sessions and the Employee RBAC workspace. Conditional global rules restrict native POS, accounting, and stock records for that group. The POS controller and model mutation guards cover the adapter's identified routes and models. Installation-specific controllers, third-party integrations, reports and privilege combinations require separate acceptance testing. |
 | Audit | `employee.rbac.event` records successful publication, preparation, approval and completion with actor, company, and related record reference. Explicit approver and cashier fields preserve responsibility when the technical account executes the native transaction. |
+| Cash receipt | A QWeb HTML report renders a completed transaction under the subject's workspace record rules. Its template uses the managed record's amount and receipt reference, with no direct native order read by the operator. |
 
 ## Pilot configuration and operation
 

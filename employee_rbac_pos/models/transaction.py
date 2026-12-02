@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from math import isfinite
 from uuid import uuid4
 
 from odoo import _, api, fields, models
@@ -118,6 +119,8 @@ class CashTransaction(models.Model):
                     or product.company_id and product.company_id != session.company_id):
                 raise ValidationError(_("The product cannot be sold through this register."))
             price = config.pricelist_id._get_product_price(product, self.quantity)
+            if not isfinite(price) or price < 0:
+                raise ValidationError(_("Configure a finite nonnegative sale price."))
             taxes = product.taxes_id.filtered_domain(
                 session.env["account.tax"]._check_company_domain(session.company_id)
             )
@@ -141,6 +144,8 @@ class CashTransaction(models.Model):
                 "tax_ids": [Command.set(original_line.tax_ids.ids)],
                 "refunded_orderline_id": original_line.id,
             }
+        if not all(isfinite(line[field]) for field in ("price_subtotal", "price_subtotal_incl")):
+            raise ValidationError(_("The cash totals could not be calculated."))
         total = currency.round(line["price_subtotal_incl"])
         magnitude = total if self.kind == "sale" else -total
         if currency.compare_amounts(magnitude, 0) <= 0:
@@ -233,6 +238,13 @@ class CashTransaction(models.Model):
         self._record_result({"state": "done", "native_order_id": order.id, "receipt": order.pos_reference})
         self.env["employee.rbac.event"]._record("cash_completed", self)
         return True
+
+    def action_print_receipt(self):
+        self.ensure_one()
+        self.check_access("read")
+        if self.state != "done":
+            raise UserError(_("A receipt is available after completion."))
+        return self.env.ref("employee_rbac_pos.action_cash_receipt").report_action(self)
 
 
 class RefundApproval(models.TransientModel):

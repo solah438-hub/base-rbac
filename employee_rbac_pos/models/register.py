@@ -1,3 +1,5 @@
+from math import isfinite
+
 from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
@@ -42,6 +44,11 @@ class Register(models.Model):
         "Refund cap must be at least the nonnegative approval threshold.",
     )
 
+    @api.constrains("approval_threshold", "refund_cap")
+    def _check_finite_limits(self):
+        if any(not isfinite(register.approval_threshold) or not isfinite(register.refund_cap) for register in self):
+            raise ValidationError(_("Enter finite refund limits."))
+
     def write(self, vals):
         if {"scope_id", "config_id", "revision"} & vals.keys():
             raise AccessError(_("Create a new managed register to change its operating area or POS."))
@@ -67,9 +74,11 @@ class Register(models.Model):
         self.ensure_one()
         register = self.sudo()
         runner = register.runner_id
+        native_group = self.env.ref("point_of_sale.group_pos_user")
+        allowed_groups = native_group.all_implied_ids | self.env.ref("base.group_user").all_implied_ids
         if (runner.id == SUPERUSER_ID or not runner.active or runner.share or runner.company_ids != register.company_id
-                or runner.has_group("base.group_system") or runner.has_group("employee_rbac.group_operator")
                 or not runner.has_group("point_of_sale.group_pos_user")
+                or runner.all_group_ids - allowed_groups
                 or self.env["employee.rbac.enrollment"].sudo().search_count([("user_id", "=", runner.id)])):
             raise ValidationError(_("Configure a dedicated, single-company native POS user."))
         config = register.config_id.with_user(runner).with_context(

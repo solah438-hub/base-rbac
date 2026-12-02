@@ -98,6 +98,13 @@ class TestCashWorkflow(CommonPosTest):
 
     def test_inherited_sale_and_approved_full_refund(self):
         sale = self._sale(6)
+        self.assertEqual(sale.action_print_receipt()["report_type"], "qweb-html")
+        receipt, _format = self.env["ir.actions.report"].with_user(self.cashier)._render_qweb_html(
+            "employee_rbac_pos.action_cash_receipt", [sale.id],
+        )
+        self.assertIn(sale.receipt.encode(), receipt)
+        with self.assertRaises(AccessError):
+            sale.with_user(self.unassigned).action_print_receipt()
         refund = self._transaction(kind="refund", original_id=sale.id)
         refund.action_prepare()
         self.assertEqual(refund.state, "pending")
@@ -125,11 +132,7 @@ class TestCashWorkflow(CommonPosTest):
         refund = self._transaction(kind="refund", original_id=sale.id)
         refund.action_prepare()
         self.assertEqual(refund.state, "ready")
-        self.env.cr.execute(
-            "UPDATE employee_rbac_cash_transaction SET expires_at = %s WHERE id = %s",
-            (fields.Datetime.to_datetime("2000-01-01"), refund.id),
-        )
-        refund.invalidate_recordset(["expires_at"])
+        refund.sudo()._record_result({"expires_at": fields.Datetime.to_datetime("2000-01-01")})
         with self.assertRaises(UserError):
             refund.action_complete()
         with self.assertRaises(AccessError):
