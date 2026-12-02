@@ -3,6 +3,11 @@ name: Odoo 19 addon tests
 on:
   push:
   workflow_dispatch:
+    inputs:
+      enterprise:
+        description: Include the licensed Enterprise test jobs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,8 +20,25 @@ jobs:
       fail-fast: false
       matrix:
         addon: [employee_rbac, employee_rbac_pos]
+        edition: ${{ fromJSON((inputs.enterprise || vars.ODOO_ENTERPRISE_SHA != '') && '["Community","Enterprise"]' || '["Community"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate licensed source configuration
+        if: matrix.edition == 'Enterprise'
+        env:
+          ENTERPRISE_SHA: ${{ vars.ODOO_ENTERPRISE_SHA }}
+        run: '[[ "$ENTERPRISE_SHA" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Check out licensed Enterprise addons
+        if: matrix.edition == 'Enterprise'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: odoo/enterprise
+          ref: ${{ vars.ODOO_ENTERPRISE_SHA }}
+          token: ${{ secrets.ODOO_ENTERPRISE_READ_TOKEN }}
+          path: .ci-enterprise
+          persist-credentials: false
       - name: Prepare pinned Odoo source and PostgreSQL
         run: |
           set -euo pipefail
@@ -33,14 +55,28 @@ jobs:
       - name: Install and test selected addon
         env:
           ADDON: ${{ matrix.addon }}
+          EDITION: ${{ matrix.edition }}
         run: |
           set -euo pipefail
-          docker run --rm --network odoo-tests --entrypoint python3 \
-            -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" -v "$GITHUB_WORKSPACE:/mnt/addons:ro" odoo:19.0@sha256:3183c50b5b093d91920bc92bb5213f3cf2292ba3d7d37a53c591bc0f2ec2f260 \
+          mounts=(-v "$RUNNER_TEMP/odoo:/opt/odoo:ro")
+          for module in employee_rbac employee_rbac_pos; do
+            mounts+=(-v "$GITHUB_WORKSPACE/$module:/mnt/addons/$module:ro")
+          done
+          paths=/opt/odoo/addons,/mnt/addons
+          install=$ADDON
+          if [[ "$EDITION" == Enterprise ]]; then
+            mounts+=(-v "$GITHUB_WORKSPACE/.ci-enterprise:/opt/enterprise:ro")
+            paths=/opt/enterprise,$paths
+            install=web_enterprise,$ADDON
+          fi
+          docker run --rm --network odoo-tests --entrypoint python3 "${mounts[@]}" \
+            odoo:19.0@sha256:3183c50b5b093d91920bc92bb5213f3cf2292ba3d7d37a53c591bc0f2ec2f260 \
             /opt/odoo/odoo-bin --db_host=db --db_user=odoo --db_password=test-only \
-            --addons-path=/opt/odoo/addons,/mnt/addons -d rbac_tests -i "$ADDON" \
+            --addons-path="$paths" -d rbac_tests -i "$install" \
             --without-demo --test-tags "/$ADDON" --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/odoo-test.log"
           grep -E '0 failed, 0 error' "$RUNNER_TEMP/odoo-test.log"
           if [ "$ADDON" = employee_rbac_pos ]; then
-            grep -E 'Starting TestCashWorkflow.test_inherited_sale_and_approved_full_refund' "$RUNNER_TEMP/odoo-test.log"
+            grep -F 'Starting TestCashWorkflow.test_register_and_receipt_visibility_after_revocation' "$RUNNER_TEMP/odoo-test.log"
+          else
+            grep -F 'Starting TestEnrollment.test_enrollment_company_boundary' "$RUNNER_TEMP/odoo-test.log"
           fi

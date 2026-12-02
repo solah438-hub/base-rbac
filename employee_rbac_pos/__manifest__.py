@@ -1,6 +1,6 @@
 {
     "name": "Employee RBAC POS",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Point of Sale",
     "summary": "Named-user cash sales and independently approved returns",
     "author": "Employee RBAC contributors",

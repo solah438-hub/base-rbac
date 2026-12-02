@@ -151,3 +151,60 @@ class TestCashWorkflow(CommonPosTest):
         with self.assertRaises(UserError):
             draft.action_complete()
         self.assertFalse(draft.sudo().native_order_id)
+
+    def test_register_and_receipt_visibility_after_revocation(self):
+        sale = self._sale(1)
+        register = self.register.with_user(self.cashier)
+        item = self.item.with_user(self.cashier)
+        assignment = self.env["employee.rbac.assignment"].with_user(self.assigner).search([
+            ("enrollment_id.user_id", "=", self.cashier.id),
+        ])
+        self.assertEqual(len(assignment), 1)
+        for record in (register, item, sale):
+            self.assertEqual(record.search_count([("id", "=", record.id)]), 1)
+        assignment.write({"revoked": True})
+        for record in (register, item, sale):
+            self.assertFalse(record.search_count([("id", "=", record.id)]))
+            with self.assertRaises(AccessError):
+                record.check_access("read")
+        with self.assertRaises(AccessError):
+            sale.action_print_receipt()
+
+    def test_independent_permission_author_and_native_cash_boundary(self):
+        author = self._user("pilot.second.author", "employee_rbac.group_author", employee=False)
+        role = self.env["employee.rbac.role"].with_user(author).create({
+            "name": "Draft sale permission", "permission_ids": [
+                Command.create({"operation": "pos_sale", "effect": "allow"}),
+            ],
+        })
+        colleague = self._user("pilot.other.author", "employee_rbac.group_author", employee=False)
+        with self.assertRaises(AccessError):
+            role.permission_ids.with_user(colleague).write({"effect": "deny"})
+        with self.assertRaises(AccessError):
+            self.env["employee.rbac.permission"].with_user(colleague).create({
+                "role_id": role.id, "effect": "allow", "operation": "pos_refund",
+            })
+        native_user = self.register.sudo().runner_id
+        session = self.config.current_session_id.with_user(native_user)
+        with self.assertRaises(AccessError):
+            session.unlink()
+        sale = self._sale(1)
+        line = sale.sudo().native_order_id.lines.with_user(native_user)
+        with self.assertRaises(AccessError):
+            line.write({"qty": line.qty})
+
+    def test_manager_review_loses_access_after_suspension(self):
+        sale = self._sale(6)
+        refund = self._transaction(kind="refund", original_id=sale.id)
+        refund.action_prepare()
+        wizard = self._approver(refund)
+        wizard.action_review()
+        self.assertTrue(wizard.amount_display)
+        self.env["employee.rbac.enrollment"].with_user(self.assigner).search([
+            ("user_id", "=", self.manager.id),
+        ]).write({"suspended": True})
+        wizard.invalidate_recordset(["amount_display"])
+        self.assertFalse(wizard.amount_display)
+        with self.assertRaises(AccessError):
+            wizard.action_approve()
+        self.assertEqual(refund.state, "pending")

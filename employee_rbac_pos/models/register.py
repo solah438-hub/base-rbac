@@ -2,6 +2,7 @@ from math import isfinite
 
 from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
+from odoo.fields import Domain
 
 from .native_boundary import CASH_EXECUTION
 
@@ -35,6 +36,7 @@ class Register(models.Model):
     approval_threshold = fields.Monetary(required=True)
     refund_cap = fields.Monetary(required=True)
     enabled = fields.Boolean(default=False)
+    operator_visible = fields.Boolean(compute="_compute_operator_visible", search="_search_operator_visible")
     revision = fields.Integer(default=0, readonly=True, copy=False)
     item_ids = fields.One2many("employee.rbac.register.item", "register_id")
     _unique_scope = models.Constraint("UNIQUE(scope_id)", "One register per operating area.")
@@ -48,6 +50,39 @@ class Register(models.Model):
     def _check_finite_limits(self):
         if any(not isfinite(register.approval_threshold) or not isfinite(register.refund_cap) for register in self):
             raise ValidationError(_("Enter finite refund limits."))
+
+    @api.model
+    def _operator_domain(self):
+        user = self.env.user
+        operator = self.env.ref("employee_rbac.group_operator")
+        if (not user.active or user.share or not user.has_group("employee_rbac.group_operator")
+                or user.sudo().all_group_ids - operator.all_implied_ids):
+            return Domain.FALSE
+        # Resolve grants at query time, including expiry, across this user's selected companies.
+        employees = self.env["hr.employee"].sudo().search([
+            ("user_id", "=", user.id), ("company_id", "in", self.env.companies.ids), ("active", "=", True),
+        ])
+        companies = [company.id for company, members in employees.grouped("company_id").items() if len(members) == 1]
+        now = fields.Datetime.now()
+        assignments = self.env["employee.rbac.assignment"].sudo().search([
+            ("enrollment_id.user_id", "=", user.id), ("enrollment_id.suspended", "=", False),
+            ("company_id", "in", companies), ("revoked", "=", False), ("starts_at", "<=", now),
+            "|", ("ends_at", "=", False), ("ends_at", ">", now),
+        ])
+        return (Domain("scope_id", "in", assignments.scope_id.ids)
+                & Domain("enabled", "=", True) & Domain("allowed_user_ids", "in", [user.id]))
+
+    def _compute_operator_visible(self):
+        visible = self.sudo().filtered_domain(self._operator_domain())
+        for register in self:
+            register.operator_visible = register in visible
+
+    @api.model
+    def _search_operator_visible(self, operator, value):
+        if operator not in ("in", "not in"):
+            return NotImplemented
+        domain = self._operator_domain()
+        return domain if (True in value) == (operator == "in") else ~domain
 
     def write(self, vals):
         if {"scope_id", "config_id", "revision"} & vals.keys():

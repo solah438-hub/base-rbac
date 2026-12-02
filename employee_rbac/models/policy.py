@@ -1,5 +1,6 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
+from odoo.fields import Domain
 
 
 class Enrollment(models.Model):
@@ -8,7 +9,24 @@ class Enrollment(models.Model):
 
     user_id = fields.Many2one("res.users", required=True, ondelete="restrict", index=True)
     suspended = fields.Boolean()
+    within_admin_companies = fields.Boolean(compute="_compute_within_admin_companies", search="_search_within_admin_companies")
     _unique_user = models.Constraint("UNIQUE(user_id)", "User is already enrolled.")
+
+    def _compute_within_admin_companies(self):
+        companies = self.env.companies
+        for enrollment in self:
+            user = enrollment.sudo().user_id
+            enrollment.within_admin_companies = not user.share and not (user.company_ids - companies)
+
+    @api.model
+    def _search_within_admin_companies(self, operator, value):
+        if operator not in ("in", "not in"):
+            return NotImplemented
+        # A target's other companies may themselves be hidden from the administrator.
+        outside = Domain("id", "not in", self.env.companies.ids)
+        users = Domain("share", "=", False) & Domain("company_ids", "not any!", outside)
+        eligible = Domain("user_id", "any!", users)
+        return eligible if (True in value) == (operator == "in") else ~eligible
 
     @api.ondelete(at_uninstall=False)
     def _keep_enrollment(self):
@@ -49,10 +67,12 @@ class Role(models.Model):
             dict(vals, author_id=self.env.uid, published=False, permission_revision=0) for vals in vals_list
         ])
 
-    def _check_draft(self):
+    def _check_draft(self, *, editing=True):
         self.lock_for_update()
         if any(self.mapped("published")):
             raise AccessError(_("Published role revisions are immutable."))
+        if editing and any(role.author_id != self.env.user for role in self):
+            raise AccessError(_("Only the author can change a draft role or its permissions."))
 
     def write(self, vals):
         if {"author_id", "published", "permission_revision"} & vals.keys():
@@ -74,7 +94,7 @@ class Role(models.Model):
         self.check_access("read")
         if not self.env.user.has_group("employee_rbac.group_publisher") or self.author_id == self.env.user:
             raise AccessError(_("A separate publisher must publish the role."))
-        self.sudo()._check_draft()
+        self.sudo()._check_draft(editing=False)
         if any(not role.published for role in self.inherited_ids):
             raise ValidationError(_("Publish inherited roles first."))
         if not self.permission_ids and not self.inherited_ids:
@@ -128,17 +148,20 @@ class Profile(models.Model):
             dict(vals, author_id=self.env.uid, published=False) for vals in vals_list
         ])
 
-    def write(self, vals):
+    def _check_draft_owner(self):
         self.lock_for_update()
-        if any(self.mapped("published")) or {"author_id", "published"} & vals.keys():
-            raise AccessError(_("Published profiles are immutable."))
+        if any(profile.published or profile.author_id != self.env.user for profile in self):
+            raise AccessError(_("Only the author can change a draft profile."))
+
+    def write(self, vals):
+        self._check_draft_owner()
+        if {"author_id", "published"} & vals.keys():
+            raise AccessError(_("Use the publication action."))
         return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
     def _keep_published(self):
-        self.lock_for_update()
-        if any(self.mapped("published")):
-            raise AccessError(_("Published profiles cannot be deleted."))
+        self._check_draft_owner()
 
     def action_publish(self):
         self.ensure_one()
@@ -208,6 +231,7 @@ class EnrollmentPolicy(models.Model):
         return super().write(vals)
 
     def _policy_changed(self):
+        self.check_access("write")
         records = self.sudo().sorted("id")
         records.lock_for_update()
         for record in records:

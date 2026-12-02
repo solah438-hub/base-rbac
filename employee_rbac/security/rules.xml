@@ -1,4 +1,9 @@
 <odoo>
+    <record id="rule_enrollment_company" model="ir.rule">
+        <field name="name">Administer internal identities within active companies</field>
+        <field name="model_id" ref="model_employee_rbac_enrollment"/>
+        <field name="domain_force">[('within_admin_companies', '=', True)]</field>
+    </record>
     <record id="rule_scope_company" model="ir.rule">
         <field name="name">Employee RBAC scope company</field>
         <field name="model_id" ref="model_employee_rbac_scope"/>

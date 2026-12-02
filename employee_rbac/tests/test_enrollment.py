@@ -5,6 +5,39 @@ from odoo.tests import TransactionCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestEnrollment(TransactionCase):
+    def _user(self, login, groups, companies):
+        return self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+            "name": login, "login": login, "group_ids": [Command.set(groups.ids)],
+            "company_id": companies[0].id, "company_ids": [Command.set(companies.ids)],
+        })
+
+    def test_draft_ownership_and_publication(self):
+        authors = self.env.ref("employee_rbac.group_author")
+        owner = self._user("rbac.owner", authors, self.env.company)
+        reviewer = self._user("rbac.reviewer", authors | self.env.ref("employee_rbac.group_publisher"), self.env.company)
+        role = self.env["employee.rbac.role"].with_user(owner).create({"name": "Initial draft"})
+        profile = self.env["employee.rbac.profile"].with_user(owner).create({"name": "Profile draft"})
+        for revision in (role, profile):
+            revision.write({"name": "Edited by author"})
+            with self.assertRaises(AccessError):
+                revision.with_user(reviewer).write({"name": "Proposed change"})
+            with self.assertRaises(AccessError):
+                revision.with_user(reviewer).unlink()
+
+    def test_enrollment_company_boundary(self):
+        company = self.env.company
+        other = self.env["res.company"].sudo().create({"name": "Separate enrollment company"})
+        assigner = self._user("rbac.local.admin", self.env.ref("employee_rbac.group_assigner"), company)
+        operator = self.env.ref("employee_rbac.group_operator")
+        members = [self._user("rbac.local", operator, company), self._user("rbac.remote", operator, other),
+                   self._user("rbac.shared", operator, company | other)]
+        enrollments = self.env["employee.rbac.enrollment"].sudo().create([{"user_id": u.id} for u in members])
+        scoped = enrollments.with_user(assigner).with_context(allowed_company_ids=company.ids)
+        self.assertEqual(scoped.search([("id", "in", scoped.ids)]), scoped[:1])
+        with self.assertRaises(AccessError):
+            scoped[1:].write({"suspended": True})
+        self.assertFalse(any(enrollments.mapped("suspended")))
+
     def test_suspension_advances_generation(self):
         users = self.env["res.users"].sudo().with_context(no_reset_password=True)
         assigner_group = self.env.ref("employee_rbac.group_assigner")
