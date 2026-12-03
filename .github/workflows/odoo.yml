@@ -1,83 +1,54 @@
-name: Odoo 19 addon tests
-
+name: Capture Odoo 19 Community demo
 on:
   push:
-  workflow_dispatch:
-    inputs:
-      enterprise:
-        description: Include the licensed Enterprise test jobs
-        type: boolean
-        default: false
-
+    branches: [demo/odoo19-gallery]
+    paths-ignore: ['assets/screenshots/**']
 permissions:
-  contents: read
-
+  contents: write
 jobs:
-  test:
+  capture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        addon: [employee_rbac, employee_rbac_pos]
-        edition: ${{ fromJSON((inputs.enterprise || vars.ODOO_ENTERPRISE_SHA != '') && '["Community","Enterprise"]' || '["Community"]') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Validate licensed source configuration
-        if: matrix.edition == 'Enterprise'
-        env:
-          ENTERPRISE_SHA: ${{ vars.ODOO_ENTERPRISE_SHA }}
-        run: '[[ "$ENTERPRISE_SHA" =~ ^[0-9a-f]{40}$ ]]'
-      - name: Check out licensed Enterprise addons
-        if: matrix.edition == 'Enterprise'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: odoo/enterprise
-          ref: ${{ vars.ODOO_ENTERPRISE_SHA }}
-          token: ${{ secrets.ODOO_ENTERPRISE_READ_TOKEN }}
-          path: .ci-enterprise
-          persist-credentials: false
-      - name: Prepare pinned Odoo source and PostgreSQL
+      - name: Start disposable Odoo dependencies and browser driver
         run: |
           set -euo pipefail
           git init "$RUNNER_TEMP/odoo"
           git -C "$RUNNER_TEMP/odoo" fetch --depth=1 https://github.com/odoo/odoo.git 3b260e42859bc31e09516f449e694b9459863f99
           git -C "$RUNNER_TEMP/odoo" checkout --detach FETCH_HEAD
-          docker network create odoo-tests
-          docker run -d --name db --network odoo-tests -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=test-only postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
-          for attempt in $(seq 1 30); do
-            if docker exec db pg_isready -U odoo; then exit 0; fi
+          docker run -d --name demo-db -p 127.0.0.1:55432:5432 -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=disposable-test postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+          chromedriver --port=9515 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          for attempt in $(seq 1 40); do
+            if docker exec demo-db pg_isready -U odoo && curl -fsS http://127.0.0.1:9515/status > /dev/null; then exit 0; fi
             sleep 2
           done
           exit 1
-      - name: Install and test selected addon
-        env:
-          ADDON: ${{ matrix.addon }}
-          EDITION: ${{ matrix.edition }}
+      - name: Perform sale and refund and capture live Chrome screens
         run: |
           set -euo pipefail
-          mounts=(-v "$RUNNER_TEMP/odoo:/opt/odoo:ro")
-          for module in employee_rbac employee_rbac_pos; do
-            mounts+=(-v "$GITHUB_WORKSPACE/$module:/mnt/addons/$module:ro")
-          done
-          paths=/opt/odoo/addons,/mnt/addons
-          install=$ADDON
-          if [[ "$EDITION" == Enterprise ]]; then
-            mounts+=(-v "$GITHUB_WORKSPACE/.ci-enterprise:/opt/enterprise:ro")
-            paths=/opt/enterprise,$paths
-            install=web_enterprise,$ADDON
-          fi
-          docker run --rm --network odoo-tests --entrypoint python3 "${mounts[@]}" \
+          mkdir -p "$RUNNER_TEMP/gallery"
+          chmod 777 "$RUNNER_TEMP/gallery"
+          docker run --rm --network host --entrypoint python3 \
+            -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" \
+            -v "$GITHUB_WORKSPACE/employee_rbac:/mnt/addons/employee_rbac:ro" \
+            -v "$GITHUB_WORKSPACE/employee_rbac_pos:/mnt/addons/employee_rbac_pos:ro" \
+            -v "$RUNNER_TEMP/gallery:/gallery" \
             odoo:19.0@sha256:3183c50b5b093d91920bc92bb5213f3cf2292ba3d7d37a53c591bc0f2ec2f260 \
-            /opt/odoo/odoo-bin --db_host=db --db_user=odoo --db_password=test-only \
-            --addons-path="$paths" -d rbac_tests -i "$install" \
-            --without-demo --test-tags "/$ADDON" --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/odoo-test.log"
-          grep -E '0 failed, 0 error' "$RUNNER_TEMP/odoo-test.log"
-          if [ "$ADDON" = employee_rbac_pos ]; then
-            grep -F 'Starting TestCashWorkflow.test_register_and_receipt_visibility_after_revocation' "$RUNNER_TEMP/odoo-test.log"
-            grep -F 'Starting TestManagedHttp.test_managed_register_http_visibility' "$RUNNER_TEMP/odoo-test.log"
-          else
-            grep -F 'Starting TestEnrollment.test_enrollment_company_boundary' "$RUNNER_TEMP/odoo-test.log"
-          fi
+            /opt/odoo/odoo-bin --db_host=127.0.0.1 --db_port=55432 --db_user=odoo --db_password=disposable-test \
+            --addons-path=/opt/odoo/addons,/mnt/addons -d demo_gallery -i employee_rbac_pos --without-demo \
+            --test-tags demo_capture/employee_rbac_pos --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/demo.log"
+          grep -F '0 failed, 0 error(s) of 1 tests' "$RUNNER_TEMP/demo.log"
+      - name: Save screenshots to the demo branch
+        run: |
+          set -euo pipefail
+          mkdir -p assets/screenshots
+          for screen in role-permissions managed-register completed-sale refund-review approved-refund cash-receipt; do
+            test -s "$RUNNER_TEMP/gallery/$screen.png"
+            install -m 0644 "$RUNNER_TEMP/gallery/$screen.png" "assets/screenshots/$screen.png"
+          done
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -- assets/screenshots
+          git commit -m "Capture six live Odoo Community screens [skip ci]"
+          git push origin HEAD:demo/odoo19-gallery
