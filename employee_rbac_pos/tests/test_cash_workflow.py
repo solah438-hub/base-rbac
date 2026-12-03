@@ -1,5 +1,5 @@
 from odoo import fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 from odoo.tests import HttpCase, tagged
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
@@ -100,7 +100,7 @@ class CashRegisterFixture(CommonPosTest):
 class TestCashWorkflow(CashRegisterFixture):
     def test_employee_permission_workspace(self):
         employee = self.env["hr.employee"].sudo().search([("user_id", "=", self.unassigned.id)], limit=1)
-        profile = self.env.ref("employee_rbac_pos.profile_pos_counter")
+        profile = self.env.ref("employee_rbac_pos.profile_pos_counter").with_user(self.assigner)
         self.assertTrue(profile.published)
         desk = self.env["employee.rbac.employee.access"].with_user(self.assigner).create({
             "employee_id": employee.id, "scope_id": self.register.scope_id.id, "profile_id": profile.id,
@@ -109,6 +109,9 @@ class TestCashWorkflow(CashRegisterFixture):
         desk.action_assign()
         self.assertIn("Allowed", desk.permissions_html)
         self.assertIn("Counter Sales Associate", desk.permissions_html)
+        desk.profile_id = profile
+        with self.assertRaises(ValidationError):
+            desk.action_assign()
         self.register.with_user(self.unassigned)._authorize("pos_sale")
         with self.assertRaises(AccessError):
             self.register.with_user(self.unassigned)._authorize("pos_approve")
@@ -117,9 +120,9 @@ class TestCashWorkflow(CashRegisterFixture):
         grant.action_revoke()
         with self.assertRaises(AccessError):
             self.register.with_user(self.unassigned)._authorize("pos_sale")
-        role = profile.role_ids
         author = self.env["res.users"].sudo().search([("login", "=", "pilot.author")])
-        new = role.with_user(author).action_new_revision()
+        role = profile.with_user(author).role_ids
+        new = role.action_new_revision()
         revision = role.browse(new["res_id"])
         self.assertFalse(revision.published)
         self.assertEqual(revision.permission_ids.mapped("operation"), ["pos_sale"])

@@ -26,3 +26,28 @@ class TestBusinessJobs(TransactionCase):
         limited = self.env["employee.rbac.employee.access"].with_user(assigner).create({"employee_id": employee.id})
         with self.assertRaises(AccessError):
             limited.action_add_job()
+
+    def test_editable_presets_and_independent_grants(self):
+        from odoo.fields import Command
+
+        groups = self.env["res.groups"].sudo()
+        for key, native in [
+            ("sales_rep", "sales_team.group_sale_salesman"),
+            ("sales_lead", "sales_team.group_sale_salesman_all_leads"),
+            ("buyer", "purchase.group_purchase_user"),
+            ("warehouse", "stock.group_stock_user"),
+            ("billing", "account.group_account_invoice"),
+        ]:
+            job = self.env.ref("employee_rbac_business.job_" + key).sudo()
+            self.assertIn(self.env.ref(native), job.implied_ids)
+            self.assertTrue(job.rbac_job_group)
+        staff = new_test_user(self.env, login="jobs.independent", groups="stock.group_stock_user")
+        salesman = self.env.ref("sales_team.group_sale_salesman")
+        custom = groups.create({"name": "Combined field role", "rbac_job_group": True,
+                                "implied_ids": [Command.link(salesman.id)]})
+        staff.sudo().write({"group_ids": [Command.link(custom.id)]})
+        self.assertTrue(staff.has_group("sales_team.group_sale_salesman"))
+        custom.write({"implied_ids": [Command.unlink(salesman.id)]})
+        self.assertFalse(staff.has_group("sales_team.group_sale_salesman"))
+        staff.sudo().write({"group_ids": [Command.unlink(custom.id)]})
+        self.assertTrue(staff.has_group("stock.group_stock_user"))
