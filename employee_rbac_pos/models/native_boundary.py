@@ -87,7 +87,7 @@ class NativeOrder(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         sessions = self.env["pos.session"].sudo().browse(relation_ids(self, vals_list, "session_id"))
-        configs = self.env["pos.config"].sudo().browse([v.get("config_id") for v in vals_list if v.get("config_id")])
+        configs = self.env["pos.config"].sudo().browse(relation_ids(self, vals_list, "config_id"))
         require_managed_path(self.env, sessions.config_id | configs)
         return super().create(vals_list)
 

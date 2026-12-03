@@ -171,6 +171,10 @@ class TestCashWorkflow(CashRegisterFixture):
                 record.check_access("read")
         with self.assertRaises(AccessError):
             sale.action_print_receipt()
+        with self.assertRaises(AccessError):
+            self.env["ir.actions.report"].with_user(self.cashier)._render_qweb_html(
+                "employee_rbac_pos.action_cash_receipt", [sale.id],
+            )
 
     def test_independent_permission_author_and_native_cash_boundary(self):
         author = self._user("pilot.second.author", "employee_rbac.group_author", employee=False)
@@ -253,6 +257,25 @@ class TestCashWorkflow(CashRegisterFixture):
         restriction.write({"revoked": True})
         draft.action_prepare()
         self.assertEqual(draft.state, "ready")
+
+    def test_register_scope_isolation(self):
+        # Membership of two registers with an assignment at only one.
+        scope = self.env["employee.rbac.scope"].sudo().create({
+            "name": "Register A2", "company_id": self.company.id,
+        })
+        config = self.config.sudo().copy({"name": "Second managed POS"})
+        second = self.register.sudo().copy({
+            "name": "Register A2", "scope_id": scope.id, "config_id": config.id,
+            "allowed_user_ids": [Command.set(self.cashier.ids)],
+        })
+        other_item = self.item.sudo().copy({"register_id": second.id})
+        registers = self.env["employee.rbac.register"].with_user(self.cashier)
+        self.assertEqual(registers.search([("id", "in", [self.register.id, second.id])]).ids, self.register.ids)
+        with self.assertRaises(AccessError):
+            other_item.with_user(self.cashier).check_access("read")
+        with self.assertRaises(AccessError):
+            self._transaction(register_id=second.id, item_id=other_item.id)
+        self.assertEqual(self._sale(1).state, "done")
 
 
 @tagged("-at_install", "post_install")

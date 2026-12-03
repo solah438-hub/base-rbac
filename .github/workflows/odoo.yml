@@ -77,6 +77,7 @@ jobs:
           grep -E '0 failed, 0 error' "$RUNNER_TEMP/odoo-test.log"
           if [ "$ADDON" = employee_rbac_pos ]; then
             grep -F 'Starting TestCashWorkflow.test_register_and_receipt_visibility_after_revocation' "$RUNNER_TEMP/odoo-test.log"
+            grep -F 'Starting TestManagedHttp.test_managed_register_http_visibility' "$RUNNER_TEMP/odoo-test.log"
           else
             grep -F 'Starting TestEnrollment.test_enrollment_company_boundary' "$RUNNER_TEMP/odoo-test.log"
           fi

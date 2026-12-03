@@ -1,9 +1,9 @@
 # Employee RBAC for Odoo 19
 
-Employee RBAC is an Odoo 19 development project for managing where employees can work, which records they can access, and which business operations they can perform. The Phase 3 source implements a core policy workspace and a controlled cash sale and refund pilot.
+Employee RBAC adds a policy workspace and a controlled online cash register to Odoo 19. Administrators publish employee roles and assign them by company and operating scope. Cashiers and approvers use named accounts to sell and refund against a native POS session.
 
-> **Project status · Phase 3 review candidate**  
-> The source targets Odoo 19.0 Community. Treat the managed register workflow as a pilot. See the validation section for the test coverage and current evidence.
+> **Phase 4 review candidate · addon version 19.0.1.1.0**  
+> The two addons target the shared Odoo 19.0 APIs in Community and Enterprise. The test report records runtime verification separately for each edition.
 
 [![Open Odoo 19 test results](https://img.shields.io/badge/Odoo_19-Test_results-5C3E66?style=for-the-badge)](TESTING.md)
 
@@ -38,14 +38,15 @@ The test report lists the pinned Odoo and PostgreSQL environment, each automated
 | Addon layout | `employee_rbac` depends on `hr` and `web`. It supplies native list/form views, ACLs, company record rules and policy models. `employee_rbac_pos` depends on the core and `point_of_sale`. It registers `pos_sale`, `pos_refund`, and `pos_approve` in the permission selection. |
 | Principal and operating scope | An enrolled `res.users` must resolve to one active linked `hr.employee` in the selected company. `employee.rbac.scope` identifies a register area. The workspace checks native read/write access, register membership, active company and the current enrollment before evaluating business permissions. |
 | Roles, profiles and inheritance | Published `employee.rbac.role` records reference previously published roles. Published `employee.rbac.profile` records pin role revisions. The resolver collects roles reachable from currently valid assignments for the exact scope, includes inherited permissions, then requires an allow with no matching deny. Empty permission scope inherits the assignment scope. |
-| Policy change and revocation | Policy Author creates revisions and a separate Policy Publisher publishes them. Assignment Administrator enrolls users and assigns published profiles with UTC validity. Assignment changes and suspensions advance an enrollment generation. Cash execution rechecks eligibility and the stored generation against current records. |
+| Policy change and revocation | Only the draft author may edit a role, its permissions or a profile. A different publisher approves it. An assignment administrator can manage an internal identity when all of its companies are active for that administrator. Assignment changes and suspensions advance the enrollment generation checked at cash execution. |
 | Managed cash workspace | `employee.rbac.cash.transaction` accepts a register and catalog item for sales, or the requester's completed sale for a full refund. Preparation stores a server-calculated quote using the configured POS pricelist, company currency, fiscal position and tender. Confirmation reevaluates the quote before creating linked native `pos.order`, `pos.order.line` and `pos.payment` records. |
 | Native POS execution | A dedicated single-company POS user runs the narrowly scoped native operations in an ORM environment restricted to the register company. The order identifies the named cashier. The adapter invokes the native POS finalization method and records the native receipt reference. This keeps the operator workspace's ACLs separate from the technical user's POS ACLs. |
 | Refund approval | The magnitude is rounded in the register currency. Amounts strictly above the threshold enter Pending Approval. Amounts above the cap are refused. The manager reviews a reference with current register approval permission, and the requester confirms the operation. The request is bound to server-calculated amounts, source lines, tender and current generations. |
 | Concurrency and retries | The adapter locks the transaction, register, relevant enrollments, active session, and original sale as applicable. The cash request UUID is also the native order UUID. A repeated confirmation returns the existing completed result. The native order, payment, original-sale refund flag, and success audit record commit together. |
 | Native access boundary | Managed operators use named Odoo web sessions and the Employee RBAC workspace. Conditional global rules restrict native POS, accounting, and stock records for that group. The POS controller and model mutation guards cover the adapter's identified routes and models. Installation-specific controllers, third-party integrations, reports and privilege combinations require separate acceptance testing. |
 | Audit | `employee.rbac.event` records successful publication, preparation, approval and completion with actor, company, and related record reference. Explicit approver and cashier fields preserve responsibility when the technical account executes the native transaction. |
-| Cash receipt | A QWeb HTML report renders a completed transaction under the subject's workspace record rules. Its template uses the managed record's amount and receipt reference, with no direct native order read by the operator. |
+| Cash receipt and register visibility | Register, catalogue and requester-owned receipt reads require a named operator, an active employee mapping, an enabled register and a current assignment for its scope. Cash operations also resolve operation-specific allows and denials. The QWeb report checks live access to every requested receipt before rendering. |
+| Native POS and reporting | A read rule on POS configuration scopes native sessions, orders, lines, payments and the POS analysis view. The configured runner and Settings administrators retain native access to enabled managed registers. Operators are restricted from the native sales detail report and selected accounting and stock models. The controlled cash workflow uses its own receipt. The public ticket and customer-display controllers restrict managed sales and registers. |
 
 ## Pilot configuration and operation
 
@@ -83,14 +84,14 @@ For a managed operation, the server verifies the employee, active company, and s
 
 Menus and buttons reflect the user’s available actions. Enforcement takes place at verified server entry points. Each application integration will document the supported operations and channels, along with conditions such as company scope or offline POS availability.
 
-### First planned workflow
+### Managed cash workflow
 
 The pilot uses named Odoo sessions for online cash sales and refunds at an assigned register. A refund above the configured threshold requires a separate manager’s approval bound to that transaction. The acceptance criteria include single-use approval, retry handling, register and company isolation, and restrictions on unrelated accounting and inventory data. Shared-terminal PIN switching, offline checkout, and payment-terminal integrations require separate validation.
 
 ## Compatibility and testing
 
 - **Target:** Odoo 19.0 on a deployment that supports custom Python addons.
-- **Editions and dependencies:** Community and Enterprise coverage will be listed for each supported integration after validation.
+- **Editions and dependencies** · Install the same `employee_rbac` and optional `employee_rbac_pos` addons on either edition. Both use the shared HR, web and POS models. Enterprise verification additionally requires a licensed Enterprise checkout matching the pinned Community code.
 - **Hosting:** Intended test environments include a private Odoo.sh development build and an isolated self-hosted Odoo 19 instance. The shared Odoo demo can be used to inspect standard workflows.
 - **Validation:** Release checks will cover clean installation, upgrades, intended access and denials under named employee accounts, multi-company isolation, and supported browser and server workflows. Approval tests will cover stale requests, concurrent execution, and retries.
 
@@ -101,5 +102,5 @@ Odoo runtime tests are in each addon's `tests/` directory. The POS fixtures exer
 ./odoo-bin --addons-path=addons,/path/to/base-rbac -d rbac_pos -i employee_rbac_pos --without-demo --test-tags /employee_rbac_pos --stop-after-init
 ```
 
-The POS suite uses Odoo's upstream POS fixtures and requires accounting dependencies. Both clean installs passed on the pinned Community build, with four automated tests passing across the two jobs. Browser, multi-worker and deployment-specific acceptance remain open. [Detailed results](TESTING.md) · [GitHub Actions run](https://github.com/solah438-hub/base-rbac/actions/runs/46964614807)
+For Enterprise CI, set the repository variable `ODOO_ENTERPRISE_SHA` to a compatible 40-character revision and the Actions secret `ODOO_ENTERPRISE_READ_TOKEN` to a credential with read access to `odoo/enterprise`. The workflow then runs the same suites with the Enterprise addons path first and `web_enterprise` installed. The test report identifies the executed suites and the remaining coverage. [Edition results and test cases](TESTING.md)
 

@@ -244,10 +244,24 @@ class CashTransaction(models.Model):
 
     def action_print_receipt(self):
         self.ensure_one()
-        self.check_access("read")
-        if self.state != "done":
-            raise UserError(_("A receipt is available after completion."))
+        self._check_receipt_access()
         return self.env.ref("employee_rbac_pos.action_cash_receipt").report_action(self)
+
+    def _check_receipt_access(self):
+        self.check_access("read")
+        if any(record.state != "done" for record in self):
+            raise UserError(_("A receipt is available after completion."))
+
+
+class CashReceiptReport(models.AbstractModel):
+    _name = "report.employee_rbac_pos.cash_receipt"
+    _description = "Managed cash receipt"
+
+    @api.model
+    def _get_report_values(self, docids, data=None):
+        transactions = self.env["employee.rbac.cash.transaction"].browse(docids)
+        transactions._check_receipt_access()
+        return {"doc_ids": transactions.ids, "doc_model": transactions._name, "docs": transactions}
 
 
 class RefundApproval(models.TransientModel):
