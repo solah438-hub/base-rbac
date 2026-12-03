@@ -5,10 +5,23 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.fields import Domain
 
 from .native_boundary import CASH_EXECUTION
+from odoo.addons.employee_rbac.models.policy import Profile, Role
 
 
 class POSPermission(models.Model):
     _inherit = "employee.rbac.permission"
+
+    @api.model
+    def _publish_shipped_profiles(self):
+        if not self.env.su:
+            raise AccessError(_("Only the module installer can initialize shipped policy."))
+        for key in ("pos_cashier", "pos_counter", "pos_supervisor"):
+            role = self.env.ref("employee_rbac_pos.role_" + key)
+            profile = self.env.ref("employee_rbac_pos.profile_" + key)
+            if not role.published:
+                super(Role, role).write({"published": True})
+            if not profile.published:
+                super(Profile, profile).write({"published": True})
 
     @api.model
     def _operations(self):

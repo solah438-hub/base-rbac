@@ -6,6 +6,7 @@ from odoo.fields import Domain
 class Enrollment(models.Model):
     _name = "employee.rbac.enrollment"
     _description = "Managed employee identity"
+    _rec_name = "user_id"
 
     user_id = fields.Many2one("res.users", required=True, ondelete="restrict", index=True)
     suspended = fields.Boolean()
@@ -85,6 +86,15 @@ class Role(models.Model):
         for role in self:
             super(Role, role).write({"permission_revision": role.permission_revision + 1})
 
+    def action_new_revision(self):
+        self.ensure_one()
+        self.check_access("read")
+        revision = self.copy({"permission_ids": [fields.Command.create({
+            "operation": p.operation, "effect": p.effect, "scope_id": p.scope_id.id,
+        }) for p in self.permission_ids]})
+        return {"type": "ir.actions.act_window", "res_model": self._name, "res_id": revision.id,
+                "view_mode": "form", "target": "current"}
+
     @api.ondelete(at_uninstall=False)
     def _keep_published(self):
         self._check_draft()
@@ -153,6 +163,13 @@ class Profile(models.Model):
         if any(profile.published or profile.author_id != self.env.user for profile in self):
             raise AccessError(_("Only the author can change a draft profile."))
 
+    def action_new_revision(self):
+        self.ensure_one()
+        self.check_access("read")
+        revision = self.copy({"role_ids": [fields.Command.set(self.role_ids.ids)]})
+        return {"type": "ir.actions.act_window", "res_model": self._name, "res_id": revision.id,
+                "view_mode": "form", "target": "current"}
+
     def write(self, vals):
         self._check_draft_owner()
         if {"author_id", "published"} & vals.keys():
@@ -187,6 +204,10 @@ class Assignment(models.Model):
     starts_at = fields.Datetime(required=True, default=fields.Datetime.now)
     ends_at = fields.Datetime()
     revoked = fields.Boolean()
+
+    def action_revoke(self):
+        self.write({"revoked": True})
+        return True
 
     @api.constrains("profile_id", "starts_at", "ends_at", "enrollment_id", "scope_id")
     def _check_assignment(self):
@@ -252,9 +273,17 @@ class EnrollmentPolicy(models.Model):
         ], limit=2)
         if len(employee) != 1:
             raise AccessError(_("An active employee mapping is required."))
+        permissions = enrollment._current_permissions(scope)
+        effects = set(permissions.filtered(lambda rule: rule.operation == operation).mapped("effect"))
+        if effects != {"allow"}:
+            raise AccessError(_("This operation is outside your assigned permissions."))
+        return enrollment
+
+    def _current_permissions(self, scope):
+        self.ensure_one()
         now = fields.Datetime.now()
         assignments = self.env["employee.rbac.assignment"].sudo().search([
-            ("enrollment_id", "=", enrollment.id), ("scope_id", "=", scope.id),
+            ("enrollment_id", "=", self.id), ("scope_id", "=", scope.id),
             ("revoked", "=", False), ("starts_at", "<=", now),
             "|", ("ends_at", "=", False), ("ends_at", ">", now),
         ])
@@ -263,12 +292,7 @@ class EnrollmentPolicy(models.Model):
         while roles:
             visited |= roles
             roles = roles.inherited_ids - visited
-        effects = set(visited.permission_ids.filtered(
-            lambda rule: rule.operation == operation and (not rule.scope_id or rule.scope_id == scope)
-        ).mapped("effect"))
-        if effects != {"allow"}:
-            raise AccessError(_("This operation is outside your assigned permissions."))
-        return enrollment
+        return visited.permission_ids.filtered(lambda rule: not rule.scope_id or rule.scope_id == scope)
 
 
 class AuditEvent(models.Model):

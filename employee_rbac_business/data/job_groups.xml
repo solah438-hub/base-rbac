@@ -1,0 +1,27 @@
+<odoo noupdate="1">
+    <record id="job_sales_rep" model="res.groups">
+        <field name="name">Sales Representative</field><field name="rbac_job_group" eval="True"/>
+        <field name="implied_ids" eval="[(4, ref('sales_team.group_sale_salesman'))]"/>
+        <field name="comment">Work on personally assigned sales documents under the Sales app’s native rules.</field>
+    </record>
+    <record id="job_sales_lead" model="res.groups">
+        <field name="name">Sales Lead</field><field name="rbac_job_group" eval="True"/>
+        <field name="implied_ids" eval="[(4, ref('sales_team.group_sale_salesman_all_leads'))]"/>
+        <field name="comment">Work across salespeople’s documents with the all-documents Sales user role.</field>
+    </record>
+    <record id="job_buyer" model="res.groups">
+        <field name="name">Purchasing Agent</field><field name="rbac_job_group" eval="True"/>
+        <field name="implied_ids" eval="[(4, ref('purchase.group_purchase_user'))]"/>
+        <field name="comment">Prepare and process purchasing documents under the native Purchase user role.</field>
+    </record>
+    <record id="job_warehouse" model="res.groups">
+        <field name="name">Warehouse Operator</field><field name="rbac_job_group" eval="True"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="comment">Process receipts, deliveries and transfers under the native Inventory user role.</field>
+    </record>
+    <record id="job_billing" model="res.groups">
+        <field name="name">Billing Clerk</field><field name="rbac_job_group" eval="True"/>
+        <field name="implied_ids" eval="[(4, ref('account.group_account_invoice'))]"/>
+        <field name="comment">Perform invoicing duties under Odoo’s native Billing group.</field>
+    </record>
+</odoo>

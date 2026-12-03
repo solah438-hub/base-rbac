@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        addon: [employee_rbac, employee_rbac_pos]
+        addon: [employee_rbac, employee_rbac_pos, employee_rbac_business]
         edition: ${{ fromJSON((inputs.enterprise || vars.ODOO_ENTERPRISE_SHA != '') && '["Community","Enterprise"]' || '["Community"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           mounts=(-v "$RUNNER_TEMP/odoo:/opt/odoo:ro")
-          for module in employee_rbac employee_rbac_pos; do
+          for module in employee_rbac employee_rbac_pos employee_rbac_business; do
             mounts+=(-v "$GITHUB_WORKSPACE/$module:/mnt/addons/$module:ro")
           done
           paths=/opt/odoo/addons,/mnt/addons
@@ -78,6 +78,8 @@ jobs:
           if [ "$ADDON" = employee_rbac_pos ]; then
             grep -F 'Starting TestCashWorkflow.test_register_and_receipt_visibility_after_revocation' "$RUNNER_TEMP/odoo-test.log"
             grep -F 'Starting TestManagedHttp.test_managed_register_http_visibility' "$RUNNER_TEMP/odoo-test.log"
+          elif [ "$ADDON" = employee_rbac_business ]; then
+            grep -F 'Starting TestBusinessJobs.test_employee_job_access' "$RUNNER_TEMP/odoo-test.log"
           else
             grep -F 'Starting TestEnrollment.test_enrollment_company_boundary' "$RUNNER_TEMP/odoo-test.log"
           fi

@@ -1,0 +1,47 @@
+<odoo>
+    <record id="view_employee_access" model="ir.ui.view">
+        <field name="name">employee.rbac.employee.access.form</field>
+        <field name="model">employee.rbac.employee.access</field>
+        <field name="arch" type="xml">
+            <form string="Employee Access" duplicate="0">
+                <sheet>
+                    <h1>Employee Access</h1>
+                    <group>
+                        <group string="Employee identity">
+                            <field name="employee_id" domain="[('user_id','!=',False),('active','=',True)]" options="{'no_create': True, 'no_open': True}"/>
+                            <field name="user_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <group string="Workspace">
+                            <field name="company_id" readonly="1"/>
+                            <field name="scope_id" domain="[('company_id','=',company_id)]" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <notebook invisible="not employee_id">
+                        <page name="scoped_access" string="Managed permissions">
+                            <field name="permissions_html" readonly="1" nolabel="1"/>
+                            <p invisible="scope_id">Select an operating area to see its operation permissions.</p>
+                            <group string="Assign a profile">
+                                <group><field name="profile_id" domain="[('published','=',True)]" options="{'no_create': True}"/></group>
+                                <group><field name="starts_at"/><field name="ends_at"/></group>
+                            </group>
+                            <button name="action_assign" type="object" string="Assign Profile" class="btn-primary" invisible="not profile_id or not scope_id"/>
+                            <separator string="Assigned profiles in this company"/>
+                            <field name="assignment_ids" readonly="1" nolabel="1">
+                                <list create="0" delete="0">
+                                    <field name="profile_id"/><field name="scope_id"/><field name="starts_at"/>
+                                    <field name="ends_at"/><field name="revoked"/>
+                                    <button name="action_revoke" type="object" string="Revoke" invisible="revoked" confirm="Revoke this profile assignment?"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_employee_access" model="ir.actions.act_window">
+        <field name="name">Employee Access</field><field name="res_model">employee.rbac.employee.access</field>
+        <field name="view_mode">form</field><field name="target">current</field>
+    </record>
+    <menuitem id="menu_employee_access" name="Employee Access" parent="menu_employee_rbac" action="action_employee_access" groups="employee_rbac.group_assigner" sequence="1"/>
+</odoo>

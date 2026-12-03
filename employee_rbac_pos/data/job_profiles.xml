@@ -1,0 +1,29 @@
+<odoo>
+    <data noupdate="1">
+        <record id="role_pos_cashier" model="employee.rbac.role">
+            <field name="name">Cashier</field>
+            <field name="permission_ids" eval="[(0, 0, {'operation': 'pos_sale', 'effect': 'allow'}), (0, 0, {'operation': 'pos_refund', 'effect': 'allow'})]"/>
+        </record>
+        <record id="profile_pos_cashier" model="employee.rbac.profile">
+            <field name="name">Cashier</field>
+            <field name="role_ids" eval="[(4, ref('role_pos_cashier'))]"/>
+        </record>
+        <record id="role_pos_counter" model="employee.rbac.role">
+            <field name="name">Counter Sales Associate</field>
+            <field name="permission_ids" eval="[(0, 0, {'operation': 'pos_sale', 'effect': 'allow'})]"/>
+        </record>
+        <record id="profile_pos_counter" model="employee.rbac.profile">
+            <field name="name">Counter Sales Associate</field>
+            <field name="role_ids" eval="[(4, ref('role_pos_counter'))]"/>
+        </record>
+        <record id="role_pos_supervisor" model="employee.rbac.role">
+            <field name="name">Refund Supervisor</field>
+            <field name="permission_ids" eval="[(0, 0, {'operation': 'pos_approve', 'effect': 'allow'})]"/>
+        </record>
+        <record id="profile_pos_supervisor" model="employee.rbac.profile">
+            <field name="name">Refund Supervisor</field>
+            <field name="role_ids" eval="[(4, ref('role_pos_supervisor'))]"/>
+        </record>
+    </data>
+    <function model="employee.rbac.permission" name="_publish_shipped_profiles"/>
+</odoo>
