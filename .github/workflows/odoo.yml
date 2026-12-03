@@ -43,12 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/screenshots
-          for screen in role-permissions managed-register completed-sale refund-review approved-refund cash-receipt; do
+          for screen in role-permissions managed-register completed-sale refund-review approved-refund cash-receipt employee-enrollments operating-areas access-profile scoped-assignment operation-controls cashier-workspace pending-approval approved-to-record audit-events; do
             test -s "$RUNNER_TEMP/gallery/$screen.png"
             install -m 0644 "$RUNNER_TEMP/gallery/$screen.png" "assets/screenshots/$screen.png"
           done
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
           git add -- assets/screenshots
-          git commit -m "Capture six live Odoo Community screens [skip ci]"
+          git commit -m "Capture identity, profile, operation and approval screens [skip ci]"
           git push origin HEAD:demo/odoo19-gallery

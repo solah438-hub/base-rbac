@@ -11,6 +11,7 @@ The test report lists the pinned Odoo and PostgreSQL environment, each automated
 
 ## Contents
 
+- [Module screenshots](#module-screenshots)
 - [Capabilities](#capabilities)
 - [Odoo implementation](#odoo-implementation)
 - [Pilot configuration and operation](#pilot-configuration-and-operation)
@@ -18,6 +19,29 @@ The test report lists the pinned Odoo and PostgreSQL environment, each automated
 - [Administration and employee experience](#administration-and-employee-experience)
 - [How authorization is intended to work](#how-authorization-is-intended-to-work)
 - [Compatibility and testing](#compatibility-and-testing)
+
+## Module screenshots
+
+These screens follow a $60 cash sale and its full refund on Odoo 19.0 Community. All employees and transactions are synthetic. Select an image to view it at full size.
+
+### Policy and register setup
+
+| Published cashier role | Managed register |
+| --- | --- |
+| [![Cashier role with inherited access and refund permissions](assets/screenshots/role-permissions.png)](assets/screenshots/role-permissions.png) | [![Managed register with named users, refund limits and catalogue](assets/screenshots/managed-register.png)](assets/screenshots/managed-register.png) |
+| The cashier inherits sale access and has explicit refund permissions. | The register sets a $50 approval threshold, a $100 refund cap and a catalogue for its named operators. |
+
+### Sale, receipt and refund
+
+| Completed sale | Cash receipt |
+| --- | --- |
+| [![Completed six-unit sale at Market Street Register](assets/screenshots/completed-sale.png)](assets/screenshots/completed-sale.png) | [![Managed cash receipt for the completed sale](assets/screenshots/cash-receipt.png)](assets/screenshots/cash-receipt.png) |
+| The cashier records six units of House Coffee for $60. | The receipt carries the amount and references for the completed transaction. |
+
+| Independent review | Completed refund |
+| --- | --- |
+| [![Approver's refund review with the requester and amount](assets/screenshots/refund-review.png)](assets/screenshots/refund-review.png) | [![Completed full refund identifying the approver](assets/screenshots/approved-refund.png)](assets/screenshots/approved-refund.png) |
+| The refund exceeds $50. A second employee reviews the amount, register and requester. | The cashier completes the approved return. The transaction identifies the approving employee. |
 
 ## Capabilities
 

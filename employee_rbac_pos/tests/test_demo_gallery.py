@@ -27,6 +27,23 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
         author.name = "Casey Brooks"
         role = self.env["employee.rbac.role"].sudo().search([("name", "=", "Cashier"), ("author_id", "=", author.id)], limit=1)
         self.assertTrue(role)
+        publisher = self.env["res.users"].sudo().search([("login", "=", "pilot.publisher")], limit=1)
+        audit_user = self._user("demo.auditor", "employee_rbac.group_auditor", employee=False)
+        scope = self.register.sudo().scope_id
+        self.env["employee.rbac.scope"].with_user(self.assigner).create({"name": "Warehouse Counter", "company_id": self.company.id})
+        enrollments = self.env["employee.rbac.enrollment"].with_user(self.assigner)
+        enrollments.create({"user_id": self.unassigned.id}).write({"suspended": True})
+        assignment = self.env["employee.rbac.assignment"].with_user(self.assigner).search([
+            ("scope_id", "=", scope.id), ("enrollment_id.user_id", "=", self.cashier.id),
+        ], limit=1)
+        self.assertTrue(assignment)
+        profile = assignment.profile_id
+        restricted = self.env["employee.rbac.role"].with_user(author).create({
+            "name": "Sales Only at Register A1",
+            "permission_ids": [Command.create({"operation": op, "effect": effect, "scope_id": scope.id})
+                               for op, effect in [("pos_sale", "allow"), ("pos_refund", "deny"), ("pos_approve", "deny")]],
+        })
+        restricted.with_user(publisher).action_publish()
         sale = self._sale(6)
         refund = self._transaction(kind="refund", original_id=sale.id)
         refund.action_prepare()
@@ -113,6 +130,23 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
         def form(xmlid, record):
             return f"/odoo/action-{self.env.ref(xmlid).id}/{record.id}"
 
+        def listing(xmlid):
+            return f"/odoo/action-{self.env.ref(xmlid).id}"
+
+        capture("employee-enrollments", self.assigner, listing("employee_rbac.action_enrollment"),
+                ".o_list_view", ["Avery Lane", "Morgan Reed", "Relief Cashier", "Suspended"])
+        capture("operating-areas", self.assigner, listing("employee_rbac.action_scope"),
+                ".o_list_view", ["Register A1", "Warehouse Counter", "Market Street Co."])
+        capture("access-profile", author, form("employee_rbac.action_profile", profile),
+                ".o_form_view", ["Cashier", "Casey Brooks", "Published"])
+        capture("scoped-assignment", self.assigner, form("employee_rbac.action_assignment", assignment),
+                ".o_form_view", ["Cashier", "Register A1", "Market Street Co."])
+        capture("operation-controls", author, form("employee_rbac.action_role", restricted),
+                ".o_form_view", ["Sell for cash", "Refund a cash sale", "Approve a cash refund", "Deny", "Register A1"])
+        capture("cashier-workspace", self.cashier, listing("employee_rbac_pos.action_transaction"),
+                ".o_list_view", ["Market Street Register", "Completed", "Pending Approval"])
+        capture("pending-approval", self.cashier, form("employee_rbac_pos.action_transaction", refund),
+                ".o_form_view", ["Pending Approval", "Full Refund"])
         capture("role-permissions", author, form("employee_rbac.action_role", role),
                 ".o_form_view", ["Cashier", "Refund a cash sale"])
         capture("managed-register", settings, form("employee_rbac_pos.action_register", self.register),
@@ -123,6 +157,8 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 ".modal", ["Market Street Register", "Avery Lane", "Approve Refund"], review_reference=refund.name)
         refund.invalidate_recordset()
         self.assertEqual(refund.state, "approved")
+        capture("approved-to-record", self.cashier, form("employee_rbac_pos.action_transaction", refund),
+                ".o_form_view", ["Approved", "Morgan Reed", "Record Cash Transaction"])
         refund.action_complete()
         self.assertEqual(refund.state, "done")
         self.assertEqual(refund.sudo().native_order_id.payment_ids.amount, -60)
@@ -130,3 +166,5 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 ".o_form_view", ["Morgan Reed", "Market Street Register"])
         capture("cash-receipt", self.cashier, f"/report/html/employee_rbac_pos.cash_receipt/{sale.id}",
                 ".page", ["Managed Cash Receipt", "Market Street Register", sale.receipt])
+        capture("audit-events", audit_user, listing("employee_rbac.action_event"),
+                ".o_list_view", ["cash_approved", "cash_completed", "Morgan Reed", "Avery Lane"])
