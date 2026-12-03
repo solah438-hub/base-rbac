@@ -1,5 +1,6 @@
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
+from odoo.fields import Domain
 
 
 CASH_EXECUTION = object()
@@ -18,6 +19,47 @@ def require_managed_path(env, configs):
         ("config_id", "in", configs.ids), ("enabled", "=", True),
     ], limit=1):
         raise AccessError(_("Use the Employee RBAC cash workspace for this register."))
+
+
+class NativeConfig(models.Model):
+    _inherit = "pos.config"
+
+    rbac_native_visible = fields.Boolean(compute="_compute_rbac_native_visible", search="_search_rbac_native_visible")
+
+    @api.model
+    def _native_visibility_domain(self):
+        if self.env.user.has_group("employee_rbac.group_operator"):
+            return Domain.FALSE
+        if self.env.user.has_group("base.group_system"):
+            return Domain.TRUE
+        registers = self.env["employee.rbac.register"].sudo().search([
+            ("enabled", "=", True), ("runner_id", "!=", self.env.uid),
+        ])
+        return Domain("id", "not in", registers.config_id.ids)
+
+    def _compute_rbac_native_visible(self):
+        visible = self.sudo().filtered_domain(self._native_visibility_domain())
+        for config in self:
+            config.rbac_native_visible = config in visible
+
+    @api.model
+    def _search_rbac_native_visible(self, operator, value):
+        if operator not in ("in", "not in"):
+            return NotImplemented
+        domain = self._native_visibility_domain()
+        return domain if (True in value) == (operator == "in") else ~domain
+
+
+class NativeSaleDetails(models.AbstractModel):
+    _inherit = "report.point_of_sale.report_saledetails"
+
+    @api.model
+    def get_sale_details(self, date_start=False, date_stop=False, config_ids=False, session_ids=False, **kwargs):
+        if self.env.user.has_group("employee_rbac.group_operator"):
+            raise AccessError(_("Use the managed cash receipt for this operator."))
+        self.env["pos.config"].browse(config_ids or []).check_access("read")
+        self.env["pos.session"].browse(session_ids or []).check_access("read")
+        return super().get_sale_details(date_start, date_stop, config_ids, session_ids, **kwargs)
 
 
 class NativeSession(models.Model):

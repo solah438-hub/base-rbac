@@ -1,12 +1,11 @@
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Command
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
 
-@tagged("-at_install", "post_install")
-class TestCashWorkflow(CommonPosTest):
+class CashRegisterFixture(CommonPosTest):
     def setUp(self):
         super().setUp()
         self.config = self.pos_config_usd
@@ -96,6 +95,9 @@ class TestCashWorkflow(CommonPosTest):
             "reference": refund.name,
         })
 
+
+@tagged("-at_install", "post_install")
+class TestCashWorkflow(CashRegisterFixture):
     def test_inherited_sale_and_approved_full_refund(self):
         sale = self._sale(6)
         self.assertEqual(sale.action_print_receipt()["report_type"], "qweb-html")
@@ -208,3 +210,63 @@ class TestCashWorkflow(CommonPosTest):
         with self.assertRaises(AccessError):
             wizard.action_approve()
         self.assertEqual(refund.state, "pending")
+
+    def test_native_reporting_and_standard_register_visibility(self):
+        staff = self._user("pilot.native.staff", "point_of_sale.group_pos_user", employee=False)
+        standard = self.config.sudo().copy({"name": "Standard POS"})
+        native_configs = self.env["pos.config"].with_user(staff)
+        self.assertEqual(native_configs.search([("id", "in", (standard | self.config).ids)]).ids, standard.ids)
+        self._sale(1)
+        report = self.env["report.pos.order"].with_user(staff)
+        self.assertFalse(report.search_count([("config_id", "=", self.config.id)]))
+        self.assertTrue(report.sudo().search_count([("config_id", "=", self.config.id)]))
+        details = self.env["report.point_of_sale.report_saledetails"].with_user(self.cashier)
+        with self.assertRaises(AccessError):
+            details.get_sale_details()
+        account = self.env["account.account"].sudo().search([], limit=1)
+        self.assertTrue(account)
+        self.assertFalse(account.with_user(self.cashier).search_count([("id", "=", account.id)]))
+
+    def test_deny_overrides_inherited_sale(self):
+        author = self.env["res.users"].sudo().search([("login", "=", "pilot.author")])
+        publisher = self.env["res.users"].sudo().search([("login", "=", "pilot.publisher")])
+        role = self.env["employee.rbac.role"].with_user(author).create({
+            "name": "Suspend sales here", "permission_ids": [
+                Command.create({"operation": "pos_sale", "effect": "deny", "scope_id": self.register.scope_id.id}),
+            ],
+        })
+        role.with_user(publisher).action_publish()
+        profile = self.env["employee.rbac.profile"].with_user(author).create({
+            "name": "Sale restriction", "role_ids": [Command.link(role.id)],
+        })
+        profile.with_user(publisher).action_publish()
+        assignment = self.env["employee.rbac.assignment"].with_user(self.assigner).search([
+            ("enrollment_id.user_id", "=", self.cashier.id),
+        ])
+        restriction = assignment.create({
+            "enrollment_id": assignment.enrollment_id.id, "profile_id": profile.id,
+            "scope_id": self.register.scope_id.id,
+        })
+        draft = self._transaction(item_id=self.item.id)
+        with self.assertRaises(AccessError):
+            draft.action_prepare()
+        restriction.write({"revoked": True})
+        draft.action_prepare()
+        self.assertEqual(draft.state, "ready")
+
+
+@tagged("-at_install", "post_install")
+class TestManagedHttp(CashRegisterFixture, HttpCase):
+    def test_managed_register_http_visibility(self):
+        sale = self._sale(1)
+        order = sale.sudo().native_order_id
+        self.assertTrue(order.access_token)
+        for path, params in [
+            ("/pos/ticket", {"order_uuid": order.uuid}),
+            ("/pos/ticket/validate", {"access_token": order.access_token}),
+            (f"/pos_customer_display/{self.config.id}/display", {"access_token": self.config.access_token}),
+        ]:
+            self.assertEqual(self.url_open(path, params=params, allow_redirects=False).status_code, 404)
+        self.cashier.sudo().write({"password": "test-cashier-only"})
+        self.authenticate(self.cashier.login, "test-cashier-only")
+        self.assertEqual(self.url_open(f"/pos/ui/{self.config.id}", allow_redirects=False).status_code, 404)

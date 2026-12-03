@@ -84,4 +84,172 @@
         <field name="model_id" ref="stock.model_stock_location"/>
         <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
     </record>
+    <record id="rule_native_read_pos_config" model="ir.rule">
+        <field name="name">Native POS register visibility · pos config</field>
+        <field name="model_id" ref="point_of_sale.model_pos_config"/>
+        <field name="domain_force">[('rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_native_read_pos_session" model="ir.rule">
+        <field name="name">Native POS register visibility · pos session</field>
+        <field name="model_id" ref="point_of_sale.model_pos_session"/>
+        <field name="domain_force">[('config_id.rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_native_read_pos_order" model="ir.rule">
+        <field name="name">Native POS register visibility · pos order</field>
+        <field name="model_id" ref="point_of_sale.model_pos_order"/>
+        <field name="domain_force">[('config_id.rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_native_read_pos_order_line" model="ir.rule">
+        <field name="name">Native POS register visibility · pos order line</field>
+        <field name="model_id" ref="point_of_sale.model_pos_order_line"/>
+        <field name="domain_force">[('order_id.config_id.rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_native_read_pos_payment" model="ir.rule">
+        <field name="name">Native POS register visibility · pos payment</field>
+        <field name="model_id" ref="point_of_sale.model_pos_payment"/>
+        <field name="domain_force">[('pos_order_id.config_id.rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_native_read_report_pos_order" model="ir.rule">
+        <field name="name">Native POS register visibility · report pos order</field>
+        <field name="model_id" ref="point_of_sale.model_report_pos_order"/>
+        <field name="domain_force">[('config_id.rbac_native_visible', '=', True)]</field>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_operator_account_incoterms" model="ir.rule">
+        <field name="name">Managed operator restriction · account incoterms</field>
+        <field name="model_id" ref="account.model_account_incoterms"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_lock_exception" model="ir.rule">
+        <field name="name">Managed operator restriction · account lock exception</field>
+        <field name="model_id" ref="account.model_account_lock_exception"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_fiscal_position" model="ir.rule">
+        <field name="name">Managed operator restriction · account fiscal position</field>
+        <field name="model_id" ref="account.model_account_fiscal_position"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_fiscal_position_account" model="ir.rule">
+        <field name="name">Managed operator restriction · account fiscal position account</field>
+        <field name="model_id" ref="account.model_account_fiscal_position_account"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_analytic_account" model="ir.rule">
+        <field name="name">Managed operator restriction · account analytic account</field>
+        <field name="model_id" ref="analytic.model_account_analytic_account"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_account" model="ir.rule">
+        <field name="name">Managed operator restriction · account account</field>
+        <field name="model_id" ref="account.model_account_account"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_tax" model="ir.rule">
+        <field name="name">Managed operator restriction · account tax</field>
+        <field name="model_id" ref="account.model_account_tax"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_account_tag" model="ir.rule">
+        <field name="name">Managed operator restriction · account account tag</field>
+        <field name="model_id" ref="account.model_account_account_tag"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_tax_repartition_line" model="ir.rule">
+        <field name="name">Managed operator restriction · account tax repartition line</field>
+        <field name="model_id" ref="account.model_account_tax_repartition_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_tax_group" model="ir.rule">
+        <field name="name">Managed operator restriction · account tax group</field>
+        <field name="model_id" ref="account.model_account_tax_group"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_payment_term" model="ir.rule">
+        <field name="name">Managed operator restriction · account payment term</field>
+        <field name="model_id" ref="account.model_account_payment_term"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_payment_term_line" model="ir.rule">
+        <field name="name">Managed operator restriction · account payment term line</field>
+        <field name="model_id" ref="account.model_account_payment_term_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_payment_method_line" model="ir.rule">
+        <field name="name">Managed operator restriction · account payment method line</field>
+        <field name="model_id" ref="account.model_account_payment_method_line"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_account_payment_method" model="ir.rule">
+        <field name="name">Managed operator restriction · account payment method</field>
+        <field name="model_id" ref="account.model_account_payment_method"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_picking_type" model="ir.rule">
+        <field name="name">Managed operator restriction · stock picking type</field>
+        <field name="model_id" ref="stock.model_stock_picking_type"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_package" model="ir.rule">
+        <field name="name">Managed operator restriction · stock package</field>
+        <field name="model_id" ref="stock.model_stock_package"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_route" model="ir.rule">
+        <field name="name">Managed operator restriction · stock route</field>
+        <field name="model_id" ref="stock.model_stock_route"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_rule" model="ir.rule">
+        <field name="name">Managed operator restriction · stock rule</field>
+        <field name="model_id" ref="stock.model_stock_rule"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_putaway_rule" model="ir.rule">
+        <field name="name">Managed operator restriction · stock putaway rule</field>
+        <field name="model_id" ref="stock.model_stock_putaway_rule"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_product_removal" model="ir.rule">
+        <field name="name">Managed operator restriction · product removal</field>
+        <field name="model_id" ref="stock.model_product_removal"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_report_stock_quantity" model="ir.rule">
+        <field name="name">Managed operator restriction · report stock quantity</field>
+        <field name="model_id" ref="stock.model_report_stock_quantity"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_storage_category" model="ir.rule">
+        <field name="name">Managed operator restriction · stock storage category</field>
+        <field name="model_id" ref="stock.model_stock_storage_category"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_storage_category_capacity" model="ir.rule">
+        <field name="name">Managed operator restriction · stock storage category capacity</field>
+        <field name="model_id" ref="stock.model_stock_storage_category_capacity"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
+    <record id="rule_operator_stock_reference" model="ir.rule">
+        <field name="name">Managed operator restriction · stock reference</field>
+        <field name="model_id" ref="stock.model_stock_reference"/>
+        <field name="domain_force">[(1, '=', 0)] if user.has_group('employee_rbac.group_operator') else [(1, '=', 1)]</field>
+    </record>
 </odoo>
