@@ -13,6 +13,10 @@ from .test_cash_workflow import CashRegisterFixture
 @tagged("-at_install", "post_install", "demo_capture")
 class TestDemoGallery(CashRegisterFixture, HttpCase):
     def test_capture_cash_workflow(self):
+        self.company.sudo().name = "Market Street Co."
+        self.ten_dollars_no_tax.sudo().name = "House Coffee"
+        self.register.sudo().runner_id.name = "Register Service"
+        self.unassigned.sudo().name = "Relief Cashier"
         self.cashier.sudo().name = "Avery Lane"
         self.manager.sudo().name = "Morgan Reed"
         self.register.sudo().name = "Market Street Register"
@@ -27,8 +31,6 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
         refund = self._transaction(kind="refund", original_id=sale.id)
         refund.action_prepare()
         self.assertEqual((sale.amount, refund.state), (60, "pending"))
-        wizard = self._approver(refund)
-        wizard.action_review()
 
         driver = requests.Session()
         url = "http://127.0.0.1:9515/session"
@@ -49,7 +51,7 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 self.fail("Chrome command failed: " + res.json()["value"]["message"][:400])
             return res.json()["value"]
 
-        def capture(name, user, path, selector, expected):
+        def capture(name, user, path, selector, expected, review_reference=None):
             session = self.authenticate(user.login, user.login)
             self.cr.flush()
             self.cr.clear()
@@ -60,6 +62,25 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                         "name": key, "value": value, "url": self.base_url() + "/", "path": "/",
                     }})
                 post("/url", {"url": self.base_url() + path})
+                def element(xpath):
+                    until = time.monotonic() + 85
+                    while time.monotonic() < until:
+                        matches = post("/elements", {"using": "xpath", "value": xpath})
+                        for match in matches:
+                            elem = next(iter(match.values()))
+                            shown = driver.get(endpoint + f"/element/{elem}/displayed", timeout=15)
+                            if shown.ok and shown.json()["value"]:
+                                return "/element/" + elem
+                        time.sleep(0.4)
+                    self.fail("Missing browser control: " + xpath)
+
+                if review_reference:
+                    menu = element("//a[normalize-space(.)='Review Cash Refund'] | //button[normalize-space(.)='Review Cash Refund']")
+                    post(menu + "/click", {})
+                    field = element("//*[contains(@class,'modal')]//*[@name='reference']//input")
+                    post(field + "/value", {"text": review_reference, "value": list(review_reference)})
+                    review = element("//button[@name='action_review']")
+                    post(review + "/click", {})
                 until = time.monotonic() + 85
                 ready = """const panel = document.querySelector(arguments[0]);
                     const visible = element => !!element.getClientRects().length;
@@ -80,6 +101,14 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 data = base64.b64decode(picture.json()["value"], validate=True)
                 self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
                 (images / (name + ".png")).write_bytes(data)
+                if review_reference:
+                    approve = element("//button[@name='action_approve']")
+                    post(approve + "/click", {})
+                    until = time.monotonic() + 30
+                    while time.monotonic() < until:
+                        if not post("/execute/sync", {"script": "return !!document.querySelector('.modal.show')", "args": []}):
+                            break
+                        time.sleep(0.3)
 
         def form(xmlid, record):
             return f"/odoo/action-{self.env.ref(xmlid).id}/{record.id}"
@@ -90,9 +119,10 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 ".o_form_view", ["Market Street Register", "House Coffee"])
         capture("completed-sale", self.cashier, form("employee_rbac_pos.action_transaction", sale),
                 ".o_form_view", ["Market Street Register", "House Coffee"])
-        capture("refund-review", self.manager, f"/odoo/m-{wizard._name}/{wizard.id}",
-                ".o_form_view", ["Market Street Register", "Avery Lane"])
-        wizard.action_approve()
+        capture("refund-review", self.manager, f"/odoo/action-{self.env.ref('employee_rbac_pos.action_transaction').id}",
+                ".modal", ["Market Street Register", "Avery Lane", "Approve Refund"], review_reference=refund.name)
+        refund.invalidate_recordset()
+        self.assertEqual(refund.state, "approved")
         refund.action_complete()
         self.assertEqual(refund.state, "done")
         self.assertEqual(refund.sudo().native_order_id.payment_ids.amount, -60)
