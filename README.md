@@ -3,7 +3,7 @@
 Employee RBAC adds a policy workspace and a controlled online cash register to Odoo 19. Administrators publish employee roles and assign them by company and operating scope. Cashiers and approvers use named accounts to sell and refund against a native POS session.
 
 > **Phase 4 review candidate · addon version 19.0.1.1.0**  
-> The two addons target the shared Odoo 19.0 APIs in Community and Enterprise. The test report records runtime verification separately for each edition.
+> Both addons passed clean installs and all 13 tests on Odoo 19.0 Community. Enterprise uses the same addons and has a licensed-build CI configuration. Its runtime verification is pending.
 
 [![Open Odoo 19 test results](https://img.shields.io/badge/Odoo_19-Test_results-5C3E66?style=for-the-badge)](TESTING.md)
 
@@ -73,14 +73,14 @@ These examples illustrate the planned behavior. Each workflow will depend on the
 
 ## Administration and employee experience
 
-- **Administrators** assign profiles in the employee record, review effective permissions, and preview the effect of publishing policy changes.
-- **Approvers** see the action, relevant transaction values, and their decision authority from a dedicated inbox.
-- **Access reviewers and auditors** inspect active and expiring grants, segregation-of-duties conflicts, and attributed decisions within their authorized scope.
-- **Employees** see available work areas in a restricted launcher. Supported shared-terminal workflows will show the active employee and register and require authentication when changing operators.
+- **Policy authors and publishers** use role and profile forms to draft and independently publish revisions. Assignment administrators use the enrollment, scope and assignment views to grant or revoke access.
+- **Approvers** enter a refund reference in the review wizard. It displays the amount, register and requester after checking the approver's current authority.
+- **Audit reviewers** can read attributed policy-publication and cash-workflow events within their active companies.
+- **Cashiers** select an assigned register and catalogue item in the cash workspace, prepare the quote, complete the transaction and print its managed receipt.
 
 ## How authorization is intended to work
 
-For a managed operation, the server verifies the employee, active company, and session. It checks the applicable Odoo permissions and the addon’s role, scope, and operation policy. If policy requires approval, the server verifies that approval against the transaction before allowing the action. Effective-access views explain which grants, restrictions, and approval conditions apply.
+For a managed operation, the server verifies the employee, active company, and session. It checks the applicable Odoo permissions and the addon’s role, scope, and operation policy. If policy requires approval, the server verifies that approval against the transaction before allowing the action.
 
 Menus and buttons reflect the user’s available actions. Enforcement takes place at verified server entry points. Each application integration will document the supported operations and channels, along with conditions such as company scope or offline POS availability.
 
