@@ -4,25 +4,25 @@
 
 | Runtime | Verification |
 | --- | --- |
-| Odoo 19.0 Community | Both clean installs passed. **13 tests passed** with zero failures and zero errors across both jobs. [Verification run](https://github.com/solah438-hub/base-rbac/actions/runs/47041643409) |
-| Odoo 19.0 Enterprise | Runtime unverified. The same addon pair and test suites are configured for a licensed build with `web_enterprise`. A licensed Enterprise source revision was unavailable for this run. |
+| Odoo 19.0 Community | Three clean installs passed. **16 tests passed** with zero failures and zero errors. [Verification run](https://github.com/solah438-hub/base-rbac/actions/runs/47052290176) |
+| Odoo 19.0 Enterprise | Runtime unverified. The same three addon suites are configured for a licensed build with `web_enterprise`. A licensed Enterprise source revision was unavailable for this run. |
 
 ## Test environment
 
 - **Application** · Odoo 19.0 Community, upstream revision [`3b260e4`](https://github.com/odoo/odoo/commit/3b260e42859bc31e09516f449e694b9459863f99).
 - **Database** · PostgreSQL 16 in a dedicated container. Each job creates a clean database with synthetic fixtures.
-- **Tested source** · Both addons are version `19.0.1.1.0`. [Phase 4 revision](https://github.com/solah438-hub/base-rbac/commit/9be469c269902580fe94d9b93dc997f22bfaa1c1)
+- **Tested source** · Core and POS are `19.0.1.2.0`. The optional business addon is `19.0.1.0.0`. [Employee access revision](https://github.com/solah438-hub/base-rbac/commit/dcdae459a1a21e24c2b2213798a472eba423991d)
 - **Execution** · GitHub Actions with pinned Odoo and PostgreSQL images. The workflow file records both image digests.
 
 ## Static checks
 
 | Check | Result |
 | --- | --- |
-| Static source checks | Passed. Parsed 16 Python files and six XML files, verified two ACL CSV files, resolved manifest data paths, and checked README anchors. |
+| Static source checks | Passed. Parsed addon Python and XML, validated manifest data paths and ACL tables, and checked the screenshot gallery links. |
 
 ## Core authorization suite
 
-**3 passed** on Community. The core addon installed independently. [Core job](https://github.com/solah438-hub/base-rbac/actions/runs/47041643409/job/144031180534)
+**3 passed** on Community. The core addon installed independently. [Core job](https://github.com/solah438-hub/base-rbac/actions/runs/47052290176/job/144066949850)
 
 | Automated test | Checks |
 | --- | --- |
@@ -32,7 +32,7 @@
 
 ## POS cash, reporting and HTTP suite
 
-**10 passed** on Community with the POS adapter and its dependencies installed. [POS job](https://github.com/solah438-hub/base-rbac/actions/runs/47041643409/job/144031180086)
+**11 passed** on Community with the POS adapter and its dependencies installed. [POS job](https://github.com/solah438-hub/base-rbac/actions/runs/47052290176/job/144066949393)
 
 The suite uses named users, Odoo's native POS records, the QWeb renderer and HTTP requests on a disposable database. Test names below are methods of `TestCashWorkflow` unless a different class is shown.
 
@@ -47,9 +47,25 @@ The suite uses named users, Odoo's native POS records, the QWeb renderer and HTT
 | `test_native_reporting_and_standard_register_visibility` | A standard POS user retains access to an ordinary register while the managed configuration and its sales analysis rows stay hidden. The managed operator cannot request the native sales detail report or retrieve the tested account through a count query. |
 | `test_deny_overrides_inherited_sale` | A matching scoped deny blocks sale preparation despite an inherited allow. Revoking the deny assignment restores the original permission. |
 | `test_register_scope_isolation` | A cashier named on two registers sees only the assigned register, cannot read the other item or create a transaction there, and can complete a sale at the assigned register. |
+| `test_employee_permission_workspace` | An assigner selects an HR employee and grants the shipped Counter Sales Associate profile. Overlapping grants are refused. The table and register service both allow sales, approval is denied, and revocation removes sale access. Creating an editable role revision preserves its permissions and the published original. |
 | `TestManagedHttp.test_managed_register_http_visibility` | Public ticket lookup, ticket validation and customer display return HTTP 404 for managed records. An authenticated managed cashier also receives 404 at the native POS screen. |
 
+## Native business jobs
+
+**2 passed** on Community with Sales, Purchase, Inventory and Accounting installed. [Business job group suite](https://github.com/solah438-hub/base-rbac/actions/runs/47052290176/job/144066949880)
+
+| Automated test | Checks |
+| --- | --- |
+| `test_employee_job_access` | The employee workspace grants Sales Representative to a named employee, who can create a draft quotation. Removing the job removes the inherited Sales user group. A scoped assignment administrator without Settings authority cannot grant native jobs. |
+| `test_editable_presets_and_independent_grants` | All five application presets include their intended native groups. Changing the contents of a custom job changes the member's inherited sales access. An independently granted Inventory group survives removal of the job. |
+
+## Browser demonstration
+
+The combined Community demo ran one additional browser capture case. It granted a scoped POS profile and a native sales job through the workspace model, opened both employee records in Chrome, exercised independent refund approval in the browser and captured 18 screens. [Demo run](https://github.com/solah438-hub/base-rbac/actions/runs/47051850750) · [Screenshot gallery](README.md#module-screenshots)
+
 ## Earlier runs
+
+The previous Phase 4 candidate passed three core and ten POS cases. [Phase 4 evidence](https://github.com/solah438-hub/base-rbac/actions/runs/47041643409)
 
 - The first resumed run passed the core suite and reported one POS error evaluating an operator record rule. [Phase 4 verification run](https://github.com/solah438-hub/base-rbac/actions/runs/47041121965)
 - Both clean installs and four cases passed at the Phase 3 checkpoint. [Phase 3 runtime evidence](https://github.com/solah438-hub/base-rbac/actions/runs/46964614807)

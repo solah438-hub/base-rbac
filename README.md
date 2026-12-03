@@ -1,9 +1,9 @@
 # Employee RBAC for Odoo 19
 
-Employee RBAC adds a policy workspace and a controlled online cash register to Odoo 19. Administrators publish employee roles and assign them by company and operating scope. Cashiers and approvers use named accounts to sell and refund against a native POS session.
+Employee RBAC adds an employee access workspace, editable job groups and a controlled online cash register to Odoo 19. Administrators publish employee roles and assign them by company and operating scope. Cashiers and approvers use named accounts to sell and refund against a native POS session.
 
-> **Phase 4 review candidate · addon version 19.0.1.1.0**  
-> Both addons passed clean installs and all 13 tests on Odoo 19.0 Community. Enterprise uses the same addons and has a licensed-build CI configuration. Its runtime verification is pending.
+> **Employee access workspace · Odoo 19.0**  
+> The core and POS addons provide managed permissions. The optional business addon provides editable native application job groups. See the test report for edition-specific coverage.
 
 [![Open Odoo 19 test results](https://img.shields.io/badge/Odoo_19-Test_results-5C3E66?style=for-the-badge)](TESTING.md)
 
@@ -22,26 +22,87 @@ The test report lists the pinned Odoo and PostgreSQL environment, each automated
 
 ## Module screenshots
 
-These screens follow a $60 cash sale and its full refund on Odoo 19.0 Community. All employees and transactions are synthetic. Select an image to view it at full size.
+These Odoo 19.0 Community screens follow a named employee from enrollment and profile assignment through a $60 cash sale and its approved refund. The demo uses synthetic data. Select any screenshot to view it at full size.
 
-### Policy and register setup
+[Employee access workspace](#employee-access-workspace) · [Editable starter groups](#editable-starter-groups) · [Employee identity and workspace access](#employee-identity-and-workspace-access) · [Access profiles and business operation controls](#access-profiles-and-business-operation-controls) · [Transaction approvals](#transaction-approvals) · [Audit events](#audit-events)
 
-| Published cashier role | Managed register |
+### Employee access workspace
+
+Open **Employee RBAC → Employee Access** as an Assignment Administrator. Select a named employee and an operating area. **Managed permissions** shows each registered operation, its policy decision and the roles contributing to it. The assignment list shows the employee’s profiles throughout the selected employee’s company. Assign a published profile with validity dates or revoke an existing assignment. Odoo account, register membership, session and transaction checks still apply when the employee performs an operation.
+
+| Employee permissions and areas | Sales staff application access |
 | --- | --- |
-| [![Cashier role with inherited access and refund permissions](assets/screenshots/role-permissions.png)](assets/screenshots/role-permissions.png) | [![Managed register with named users, refund limits and catalogue](assets/screenshots/managed-register.png)](assets/screenshots/managed-register.png) |
-| The cashier inherits sale access and has explicit refund permissions. | The register sets a $50 approval threshold, a $100 refund cap and a catalogue for its named operators. |
+| [![Employee Access showing Taylor Quinn’s area, operation decisions and profile assignments](assets/screenshots/employee-access-workspace.png)](assets/screenshots/employee-access-workspace.png) | [![Sales Representative job group on Jordan Bell’s employee access screen](assets/screenshots/sales-staff-access.png)](assets/screenshots/sales-staff-access.png) |
 
-### Sale, receipt and refund
+### Editable starter groups
 
-| Completed sale | Cash receipt |
+| Starter group | Permissions supplied | Where it applies |
+| --- | --- | --- |
+| **Counter Sales Associate** | Sell for cash. | Assigned POS area and validity period |
+| **Cashier** | Sell for cash and request a full refund of an eligible own sale. Above-threshold refunds require another employee’s approval. | Assigned POS area and validity period |
+| **Refund Supervisor** | Review and approve eligible refunds requested by another employee. | Assigned POS area and validity period |
+| **Sales Representative** | Standard Sales user for own documents. Native rules also govern unassigned records. | Odoo Sales |
+| **Sales Lead** | Standard Sales user for all sales documents visible under native company rules. | Odoo Sales |
+| **Purchasing Agent** | Standard Purchase user for requests for quotation and purchase orders. | Odoo Purchase |
+| **Warehouse Operator** | Standard Inventory user for receipts, deliveries and transfers. | Odoo Inventory |
+| **Billing Clerk** | Standard Billing group for invoicing. | Odoo Accounting |
+
+**Customize managed POS profiles.** The POS integration installs three published starter profiles. A Policy Author opens **Roles → New Revision**, edits operation allows, denies and area overrides, and has another Policy Publisher publish the revision. Repeat **New Revision** on the profile to select the revised roles. Assign the new profile to the employee and revoke the superseded assignment. An existing published assignment continues to reference its original revision.
+
+**Customize native application groups.** Install the optional `employee_rbac_business` addon to load the Sales, Purchase, Inventory and Accounting integrations together. A Settings administrator edits included Odoo groups under **Employee RBAC → Application Job Groups** or creates a new job group. A Settings administrator with Assignment Administrator access can grant or remove it from the employee’s **Application job groups** tab. These memberships use Odoo’s native ACLs and record rules across the account’s allowed companies. The selected managed area, assignment expiry and RBAC suspension apply to the managed workflow. Removing a native job group preserves access supplied by other memberships. Dedicated managed POS operators use a separate account from native business jobs.
+
+[![Settings administrator editing the native Odoo groups included in Sales Representative](assets/screenshots/job-group-editor.png)](assets/screenshots/job-group-editor.png)
+
+**Basis for the defaults.** Dynamics 365 Commerce assigns editable POS permission sets to jobs and supports separate refund permissions. NetSuite publishes job-specific permissions for sales, procurement, warehouse and accounting roles. The starter groups above adapt those duties to the access levels available in Odoo 19. [Dynamics 365 Commerce job permissions](https://learn.microsoft.com/en-us/dynamics365/commerce/tasks/create-pos-permission-groups) · [Dynamics 365 return policies](https://learn.microsoft.com/en-us/dynamics365/commerce/refund_policy_returns) · [NetSuite standard-role permissions](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_N295396.html)
+
+### Employee identity and workspace access
+
+| Employee enrollments | Operating areas |
 | --- | --- |
-| [![Completed six-unit sale at Market Street Register](assets/screenshots/completed-sale.png)](assets/screenshots/completed-sale.png) | [![Managed cash receipt for the completed sale](assets/screenshots/cash-receipt.png)](assets/screenshots/cash-receipt.png) |
-| The cashier records six units of House Coffee for $60. | The receipt carries the amount and references for the completed transaction. |
+| [![Named employee accounts and their suspension status](assets/screenshots/employee-enrollments.png)](assets/screenshots/employee-enrollments.png) | [![Register A1 and Warehouse Counter operating areas in Market Street Co.](assets/screenshots/operating-areas.png)](assets/screenshots/operating-areas.png) |
+| The assignment administrator sees Avery Lane and Morgan Reed enrolled and the relief cashier suspended. | Operating areas belong to a company. An assignment can grant a profile for one area. |
 
-| Independent review | Completed refund |
+| Scoped assignment | Cashier workspace |
 | --- | --- |
-| [![Approver's refund review with the requester and amount](assets/screenshots/refund-review.png)](assets/screenshots/refund-review.png) | [![Completed full refund identifying the approver](assets/screenshots/approved-refund.png)](assets/screenshots/approved-refund.png) |
-| The refund exceeds $50. A second employee reviews the amount, register and requester. | The cashier completes the approved return. The transaction identifies the approving employee. |
+| [![Cashier profile assigned to Register A1 with validity and revocation fields](assets/screenshots/scoped-assignment.png)](assets/screenshots/scoped-assignment.png) | [![Cashier transaction list with a completed sale and a pending refund](assets/screenshots/cashier-workspace.png)](assets/screenshots/cashier-workspace.png) |
+| The assignment binds an enrollment to the Cashier profile at Register A1. It carries a start time, optional end time and revocation flag. | Avery’s workspace shows the original sale and the pending refund at the assigned register. |
+
+### Access profiles and business operation controls
+
+| Published access profile | Role inheritance |
+| --- | --- |
+| [![Published Cashier profile and its role membership](assets/screenshots/access-profile.png)](assets/screenshots/access-profile.png) | [![Published Cashier role with inherited cash sales and explicit refund permissions](assets/screenshots/role-permissions.png)](assets/screenshots/role-permissions.png) |
+| This demo profile pins the customized Cashier role. The installable starter profiles are listed above. | This custom demo role inherits cash sales and adds refund and approval rights. A requester still needs a different approver. |
+
+| Operation-level permissions | Register limits |
+| --- | --- |
+| [![A published role showing a sale allow and two refund-related denies at Register A1](assets/screenshots/operation-controls.png)](assets/screenshots/operation-controls.png) | [![Named register operators, approval threshold, refund cap and catalogue](assets/screenshots/managed-register.png)](assets/screenshots/managed-register.png) |
+| A separate example role allows cash sales at Register A1 and denies issuing or approving refunds there. | Market Street Register uses a $50 approval threshold and a $100 refund cap. Its catalogue includes House Coffee. |
+
+### Transaction approvals
+
+| Original sale | Cash receipt |
+| --- | --- |
+| [![Completed six-unit cash sale at Market Street Register](assets/screenshots/completed-sale.png)](assets/screenshots/completed-sale.png) | [![Managed cash receipt for the original sale](assets/screenshots/cash-receipt.png)](assets/screenshots/cash-receipt.png) |
+| Avery sells six units of House Coffee for $60. | The receipt identifies the sale by its native POS and managed transaction references. |
+
+| Pending approval | Independent review |
+| --- | --- |
+| [![Full refund in Pending Approval with its original sale and expiry](assets/screenshots/pending-approval.png)](assets/screenshots/pending-approval.png) | [![Manager review dialog with the amount, register, requester and approval button](assets/screenshots/refund-review.png)](assets/screenshots/refund-review.png) |
+| The $60 return exceeds the register threshold. The request references the original sale and displays its expiry. | Morgan reviews the amount, register and requester before clicking **Approve Refund**. |
+
+| Approved for recording | Completed refund |
+| --- | --- |
+| [![Approved request with the approver and Record Cash Transaction button](assets/screenshots/approved-to-record.png)](assets/screenshots/approved-to-record.png) | [![Completed full refund with the approver and refund receipt reference](assets/screenshots/approved-refund.png)](assets/screenshots/approved-refund.png) |
+| Avery sees Morgan’s approval and can now record the refund. | The completed refund links back to the sale and has its own receipt reference. |
+
+### Audit events
+
+[![Audit event list showing policy publication, cash preparation, refund approval and completion](assets/screenshots/audit-events.png)](assets/screenshots/audit-events.png)
+
+The audit reviewer can trace policy publication and cash workflow events by actor, company, record reference and time.
+
+The operation and approval examples cover the implemented POS cash workflow. Cross-application approval routing, a dedicated restricted launcher and employee PIN switching are planned capabilities.
 
 ## Capabilities
 
@@ -115,7 +176,7 @@ The pilot uses named Odoo sessions for online cash sales and refunds at an assig
 ## Compatibility and testing
 
 - **Target:** Odoo 19.0 on a deployment that supports custom Python addons.
-- **Editions and dependencies** · Install the same `employee_rbac` and optional `employee_rbac_pos` addons on either edition. Both use the shared HR, web and POS models. Enterprise verification additionally requires a licensed Enterprise checkout matching the pinned Community code.
+- **Editions and dependencies** · Install the core and the optional POS or business integrations on either edition. They use shared Odoo models. Enterprise verification additionally requires a licensed Enterprise checkout matching the pinned Community code.
 - **Hosting:** Intended test environments include a private Odoo.sh development build and an isolated self-hosted Odoo 19 instance. The shared Odoo demo can be used to inspect standard workflows.
 - **Validation:** Release checks will cover clean installation, upgrades, intended access and denials under named employee accounts, multi-company isolation, and supported browser and server workflows. Approval tests will cover stale requests, concurrent execution, and retries.
 
