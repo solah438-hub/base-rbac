@@ -98,6 +98,33 @@ class CashRegisterFixture(CommonPosTest):
 
 @tagged("-at_install", "post_install")
 class TestCashWorkflow(CashRegisterFixture):
+    def test_employee_permission_workspace(self):
+        employee = self.env["hr.employee"].sudo().search([("user_id", "=", self.unassigned.id)], limit=1)
+        profile = self.env.ref("employee_rbac_pos.profile_pos_counter")
+        self.assertTrue(profile.published)
+        desk = self.env["employee.rbac.employee.access"].with_user(self.assigner).create({
+            "employee_id": employee.id, "scope_id": self.register.scope_id.id, "profile_id": profile.id,
+        })
+        self.assertIn("No grant", desk.permissions_html)
+        desk.action_assign()
+        self.assertIn("Allowed", desk.permissions_html)
+        self.assertIn("Counter Sales Associate", desk.permissions_html)
+        self.register.with_user(self.unassigned)._authorize("pos_sale")
+        with self.assertRaises(AccessError):
+            self.register.with_user(self.unassigned)._authorize("pos_approve")
+        grant = desk.assignment_ids
+        self.assertEqual(grant.profile_id, profile)
+        grant.action_revoke()
+        with self.assertRaises(AccessError):
+            self.register.with_user(self.unassigned)._authorize("pos_sale")
+        role = profile.role_ids
+        author = self.env["res.users"].sudo().search([("login", "=", "pilot.author")])
+        new = role.with_user(author).action_new_revision()
+        revision = role.browse(new["res_id"])
+        self.assertFalse(revision.published)
+        self.assertEqual(revision.permission_ids.mapped("operation"), ["pos_sale"])
+        self.assertTrue(role.published)
+
     def test_inherited_sale_and_approved_full_refund(self):
         sale = self._sale(6)
         self.assertEqual(sale.action_print_receipt()["report_type"], "qweb-html")

@@ -11,3 +11,4 @@ access_profile_publisher,employee.rbac.profile.publisher,model_employee_rbac_pro
 access_profile_assigner,employee.rbac.profile.assigner,model_employee_rbac_profile,group_assigner,1,0,0,0
 access_assignment_assigner,employee.rbac.assignment.assigner,model_employee_rbac_assignment,group_assigner,1,1,1,0
 access_event_auditor,employee.rbac.event.auditor,model_employee_rbac_event,group_auditor,1,0,0,0
+access_employee_access_assigner,Employee access workspace,model_employee_rbac_employee_access,group_assigner,1,1,1,1

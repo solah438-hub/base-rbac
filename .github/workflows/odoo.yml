@@ -32,18 +32,19 @@ jobs:
           docker run --rm --network host --entrypoint python3 \
             -v "$RUNNER_TEMP/odoo:/opt/odoo:ro" \
             -v "$GITHUB_WORKSPACE/employee_rbac:/mnt/addons/employee_rbac:ro" \
+            -v "$GITHUB_WORKSPACE/employee_rbac_business:/mnt/addons/employee_rbac_business:ro" \
             -v "$GITHUB_WORKSPACE/employee_rbac_pos:/mnt/addons/employee_rbac_pos:ro" \
             -v "$RUNNER_TEMP/gallery:/gallery" \
             odoo:19.0@sha256:3183c50b5b093d91920bc92bb5213f3cf2292ba3d7d37a53c591bc0f2ec2f260 \
             /opt/odoo/odoo-bin --db_host=127.0.0.1 --db_port=55432 --db_user=odoo --db_password=disposable-test \
-            --addons-path=/opt/odoo/addons,/mnt/addons -d demo_gallery -i employee_rbac_pos --without-demo \
+            --addons-path=/opt/odoo/addons,/mnt/addons -d demo_gallery -i employee_rbac_pos,employee_rbac_business --without-demo \
             --test-tags demo_capture/employee_rbac_pos --stop-after-init --http-interface=127.0.0.1 2>&1 | tee "$RUNNER_TEMP/demo.log"
           grep -F '0 failed, 0 error(s) of 1 tests' "$RUNNER_TEMP/demo.log"
       - name: Save screenshots to the demo branch
         run: |
           set -euo pipefail
           mkdir -p assets/screenshots
-          for screen in role-permissions managed-register completed-sale refund-review approved-refund cash-receipt employee-enrollments operating-areas access-profile scoped-assignment operation-controls cashier-workspace pending-approval approved-to-record audit-events; do
+          for screen in role-permissions managed-register completed-sale refund-review approved-refund cash-receipt employee-enrollments operating-areas access-profile scoped-assignment operation-controls cashier-workspace pending-approval approved-to-record audit-events employee-access-workspace sales-staff-access job-group-editor; do
             test -s "$RUNNER_TEMP/gallery/$screen.png"
             install -m 0644 "$RUNNER_TEMP/gallery/$screen.png" "assets/screenshots/$screen.png"
           done

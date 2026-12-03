@@ -68,7 +68,7 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 self.fail("Chrome command failed: " + res.json()["value"]["message"][:400])
             return res.json()["value"]
 
-        def capture(name, user, path, selector, expected, review_reference=None):
+        def capture(name, user, path, selector, expected, review_reference=None, tab=None):
             session = self.authenticate(user.login, user.login)
             self.cr.flush()
             self.cr.clear()
@@ -91,6 +91,9 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                         time.sleep(0.4)
                     self.fail("Missing browser control: " + xpath)
 
+                if tab:
+                    link = element("//a[normalize-space(.)='" + tab + "'] | //button[normalize-space(.)='" + tab + "']")
+                    post(link + "/click", {})
                 if review_reference:
                     menu = element("//a[normalize-space(.)='Review Cash Refund'] | //button[normalize-space(.)='Review Cash Refund']")
                     post(menu + "/click", {})
@@ -168,3 +171,32 @@ class TestDemoGallery(CashRegisterFixture, HttpCase):
                 ".page", ["Managed Cash Receipt", "Market Street Register", sale.receipt])
         capture("audit-events", audit_user, listing("employee_rbac.action_event"),
                 ".o_list_view", ["cash_approved", "cash_completed", "Morgan Reed", "Avery Lane"])
+
+        counter = self._user("demo.counter", "employee_rbac.group_operator")
+        counter.sudo().name = "Taylor Quinn"
+        counter_employee = self.env["hr.employee"].sudo().search([("user_id","=",counter.id)], limit=1)
+        counter_employee.name = "Taylor Quinn"
+        self.register.sudo().write({"allowed_user_ids":[Command.link(counter.id)]})
+        desk = self.env["employee.rbac.employee.access"].with_user(self.assigner).create({
+            "employee_id": counter_employee.id, "scope_id": scope.id,
+            "profile_id": self.env.ref("employee_rbac_pos.profile_pos_counter").id,
+        })
+        desk.action_assign()
+        self.register.with_user(counter)._authorize("pos_sale")
+        desk.profile_id = self.env.ref("employee_rbac_pos.profile_pos_cashier")
+        capture("employee-access-workspace", self.assigner, form("employee_rbac.action_employee_access", desk),
+                ".o_form_view", ["Taylor Quinn", "Counter Sales Associate", "No grant", "Allowed", "Register A1"])
+        sales = self._user("demo.sales", "base.group_user")
+        sales.sudo().name = "Jordan Bell"
+        sales_employee = self.env["hr.employee"].sudo().search([("user_id","=",sales.id)], limit=1)
+        sales_employee.name = "Jordan Bell"
+        job = self.env.ref("employee_rbac_business.job_sales_rep")
+        sales_desk = self.env["employee.rbac.employee.access"].with_user(settings).create({
+            "employee_id": sales_employee.id, "selected_job_id": job.id,
+        })
+        sales_desk.action_add_job()
+        self.assertTrue(sales.has_group("sales_team.group_sale_salesman"))
+        capture("sales-staff-access", settings, form("employee_rbac.action_employee_access", sales_desk),
+                ".o_form_view", ["Jordan Bell", "Sales Representative", "Remove Job Group"], tab="Application job groups")
+        capture("job-group-editor", settings, form("employee_rbac_business.action_job_groups", job),
+                ".o_form_view", ["Sales Representative", "Included Odoo Groups"])
